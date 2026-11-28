@@ -8,7 +8,7 @@ This document defines the technical architecture for **KasaPay**, a voice-first 
 
 ```mermaid
 flowchart TB
-    subgraph Client["Frontend (Next.js + Solana Wallet Adapter) — Theophilus"]
+    subgraph Client["Frontend (Next.js + Solana Wallet Adapter) — Nana"]
         UI["Vault Dashboard & Risk Cards"]
         Wallet["Wallet Adapter (Phantom / Solflare)"]
         VapiSDK["Vapi Web SDK (Mic + Audio Stream)"]
@@ -74,7 +74,7 @@ KasaPay/
 │   │           └── events.rs   # On-chain audit events
 │   └── tests/
 │       └── kasapay_vault.ts    # Anchor TypeScript integration tests
-└── web/                        # Next.js App Router (Theophilus + Stephen)
+└── web/                        # Next.js App Router (Nana + Stephen)
     ├── src/
     │   ├── app/
     │   │   ├── page.tsx                    # Main KasaPay Dashboard
@@ -85,7 +85,7 @@ KasaPay/
     │   │       │   └── prepare-tx/route.ts
     │   │       ├── risk/check/route.ts
     │   │       └── contacts/route.ts
-    │   ├── components/                     # Frontend UI (Theophilus)
+    │   ├── components/                     # Frontend UI (Nana)
     │   │   ├── WalletConnectButton.tsx
     │   │   ├── VaultSetupCard.tsx
     │   │   ├── PolicyLimitsForm.tsx
