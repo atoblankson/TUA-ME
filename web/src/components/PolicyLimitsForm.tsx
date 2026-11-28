@@ -2,7 +2,7 @@
 import { useState } from "react";
 import Card, { btnCls, inputCls } from "./Card";
 import type { VaultView } from "@/types/kasapay";
-import { updatePolicy, type VaultCtx } from "@/client/vault";
+import { deposit, updatePolicy, withdrawAll, type VaultCtx } from "@/client/vault";
 import { toLamports, toSol } from "@/client/config";
 import { effectiveSpent, programErrorMessage } from "@/client/policy";
 
@@ -11,6 +11,8 @@ export default function PolicyLimitsForm({ ctx, vault, onChange }: { ctx: VaultC
   const [perTx, setPerTx] = useState(String(toSol(vault.perTxLimit)));
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [depositSol, setDepositSol] = useState("0.5");
+  const [confirmWithdraw, setConfirmWithdraw] = useState(false);
 
   // Form is re-keyed on every vault change, so "now" only needs reading once per mount.
   const [nowSec] = useState(() => Math.floor(Date.now() / 1000));
@@ -19,12 +21,16 @@ export default function PolicyLimitsForm({ ctx, vault, onChange }: { ctx: VaultC
   const d = Number(daily), p = Number(perTx);
   const invalid = !(p > 0) || !(d >= p);
 
-  async function save(isPaused: boolean, dl = vault.dailyLimit, pl = vault.perTxLimit) {
+  async function run(action: () => Promise<unknown>) {
     setBusy(true); setError(null);
-    try { await updatePolicy(ctx, dl, pl, isPaused); onChange(); }
+    try { await action(); onChange(); }
     catch (e) { setError(programErrorMessage(e)); }
-    finally { setBusy(false); }
+    finally { setBusy(false); setConfirmWithdraw(false); }
   }
+  const save = (isPaused: boolean, dl = vault.dailyLimit, pl = vault.perTxLimit) => run(() => updatePolicy(ctx, dl, pl, isPaused));
+  const dep = Number(depositSol);
+  const depositInvalid = !(dep > 0);
+  const hasFunds = vault.treasuryLamports > 0;
 
   return (
     <Card title="Spending limits">
@@ -59,6 +65,35 @@ export default function PolicyLimitsForm({ ctx, vault, onChange }: { ctx: VaultC
           disabled={busy}
           onClick={() => save(!vault.isPaused)}
         >{vault.isPaused ? "Unpause" : "Pause vault"}</button>
+      </div>
+
+      <h3 className="mb-3 mt-6 border-t border-line pt-5 text-sm font-semibold text-ink">Funds</h3>
+      <form
+        className="flex items-end gap-3"
+        onSubmit={(e) => { e.preventDefault(); if (!depositInvalid) run(() => deposit(ctx, toLamports(dep))); }}
+      >
+        <label className="flex-1 text-sm text-ink">Deposit (SOL)
+          <input className={inputCls} type="number" step="0.01" min="0" value={depositSol} onChange={(e) => setDepositSol(e.target.value)} />
+        </label>
+        <button className={btnCls} disabled={busy || depositInvalid}>Deposit</button>
+      </form>
+      <div className="mt-3">
+        {confirmWithdraw ? (
+          <div role="group" aria-label="Confirm withdrawal" className="flex flex-wrap items-center gap-3 rounded-lg border border-red-500/40 p-3 text-sm">
+            <span className="flex-1 text-ink">Move all {toSol(vault.treasuryLamports).toFixed(3)} SOL back to your wallet?</span>
+            <button className="rounded-lg bg-red-600 px-3 py-1.5 font-medium text-white hover:bg-red-500 disabled:opacity-50" disabled={busy} onClick={() => run(() => withdrawAll(ctx))}>
+              {busy ? "Withdrawing…" : "Withdraw all"}
+            </button>
+            <button className="text-muted hover:text-ink" disabled={busy} onClick={() => setConfirmWithdraw(false)}>Cancel</button>
+          </div>
+        ) : (
+          <button
+            className="text-sm text-red-400 underline-offset-4 hover:underline disabled:opacity-50 disabled:no-underline"
+            disabled={busy || !hasFunds}
+            onClick={() => setConfirmWithdraw(true)}
+          >Withdraw all funds</button>
+        )}
+        <p className="mt-1 text-xs text-muted">Emergency exit. Works even while the vault is paused.</p>
       </div>
     </Card>
   );

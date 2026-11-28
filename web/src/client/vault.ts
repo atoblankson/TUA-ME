@@ -96,6 +96,39 @@ export async function updatePolicy(ctx: VaultCtx, dailyLimit: number, perTxLimit
     ixData(DISC.update_policy, [BigInt(dailyLimit), BigInt(perTxLimit)], [isPaused]))]);
 }
 
+export async function deposit(ctx: VaultCtx, lamports: number): Promise<string> {
+  if (!(lamports > 0)) throw new Error("Enter an amount above 0.");
+  const owner58 = ctx.owner.toBase58();
+  if (isMock(ctx)) {
+    const v = await mockFetchVault(owner58);
+    if (!v) throw new Error("No vault");
+    if (lamports > mockWalletLamports(owner58)) throw new Error("Not enough SOL in the demo wallet.");
+    mockDebitWallet(owner58, lamports);
+    mockSaveVault({ ...v, treasuryLamports: v.treasuryLamports + lamports });
+    return "KasaDemoDeposit";
+  }
+  const owner = new PublicKey(owner58);
+  const { program, state, treasury } = pdas(owner);
+  return sendIxs(ctx, [ix(program, [[owner, true, true], [state, false, false], [treasury, false, true], [SystemProgram.programId, false, false]],
+    ixData(DISC.deposit, [BigInt(lamports)]))]);
+}
+
+/** Emergency exit: returns all spendable SOL to the owner. Works even while paused; the rent reserve stays. */
+export async function withdrawAll(ctx: VaultCtx): Promise<string> {
+  const owner58 = ctx.owner.toBase58();
+  if (isMock(ctx)) {
+    const v = await mockFetchVault(owner58);
+    if (!v || v.treasuryLamports <= 0) throw new Error("InsufficientTreasury");
+    mockDebitWallet(owner58, -v.treasuryLamports);
+    mockSaveVault({ ...v, treasuryLamports: 0 });
+    return "KasaDemoWithdraw";
+  }
+  const owner = new PublicKey(owner58);
+  const { program, state, treasury } = pdas(owner);
+  return sendIxs(ctx, [ix(program, [[owner, true, true], [state, false, false], [treasury, false, true], [SystemProgram.programId, false, false]],
+    ixData(DISC.withdraw_all, []))]);
+}
+
 /** Approve & Sign: Stephen's prepare-tx re-checks policy and returns an unsigned v0 tx; wallet signs; we confirm. */
 export async function executeTransfer(ctx: VaultCtx, recipientPubkey: string, amountSol: number, targetUrlOrToken?: string): Promise<string> {
   if (isMock(ctx)) return mockExecute(ctx.owner.toBase58(), amountSol);

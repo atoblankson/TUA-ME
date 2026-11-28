@@ -28,6 +28,7 @@ export function programErrorMessage(err: unknown): string {
   const s = String((err as { message?: string })?.message ?? err);
   if (s.includes("ExceedsPerTxLimit")) return "Blocked on-chain: amount exceeds your per-transaction limit.";
   if (s.includes("ExceedsDailyLimit")) return "Blocked on-chain: amount exceeds your daily limit.";
+  if (s.includes("InsufficientTreasury")) return "There's no spendable SOL in your vault.";
   if (s.includes("VaultPaused")) return "Blocked on-chain: your vault is paused.";
   if (s.includes("User rejected")) return "You cancelled the signature in your wallet.";
   return s;

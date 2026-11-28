@@ -89,4 +89,26 @@ assert.equal((await vault()).isPaused, true);
 const paused = await post("/api/vapi/simulate-and-check", { ownerPubkey: owner.toBase58(), recipientInput: "Kwame", amountSol: "0.1" });
 assert.equal(paused.body.allowed, false); assert.match(paused.body.voiceSummary, /paused/);
 
+step("deposit 0.2 SOL → treasury grows by exactly 0.2");
+const depositIx = (lamports: bigint) =>
+  ix([[owner, true, true], [state, false, false], [treasury, false, true], [SystemProgram.programId, false, false]], ixData(DISC.deposit, [lamports]));
+const t0 = (await vault()).treasuryLamports;
+await send(depositIx(200_000_000n));
+assert.equal((await vault()).treasuryLamports, t0 + 2e8);
+
+step("withdraw_all while paused → only rent reserve left, SOL back in wallet");
+const rent = await conn.getMinimumBalanceForRentExemption(0);
+const w0 = await conn.getBalance(owner);
+const spendable = (await vault()).treasuryLamports - rent;
+await send(ix([[owner, true, true], [state, false, false], [treasury, false, true], [SystemProgram.programId, false, false]], ixData(DISC.withdraw_all, [])));
+assert.equal((await vault()).treasuryLamports, rent);
+assert.ok((await conn.getBalance(owner)) - w0 >= spendable - 10_000, "wallet should receive the withdrawn SOL minus the fee");
+
+step("withdraw_all on an empty vault → InsufficientTreasury");
+await assert.rejects(send(ix([[owner, true, true], [state, false, false], [treasury, false, true], [SystemProgram.programId, false, false]], ixData(DISC.withdraw_all, []))),
+  (e: Error & { logs?: string[] }) => /InsufficientTreasury/.test(String(e.message) + (e.logs ?? []).join("\n")));
+
+step("re-fund 1 SOL so the next run has a working vault");
+await send(depositIx(1_000_000_000n));
+
 console.log("\n✓ devnet end-to-end passed");

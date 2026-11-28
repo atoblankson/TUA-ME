@@ -6,6 +6,7 @@ export const DISC = {
   initialize_vault: [48, 191, 163, 44, 71, 129, 63, 164],
   deposit: [242, 35, 198, 137, 82, 225, 242, 182],
   update_policy: [212, 245, 246, 7, 163, 151, 18, 57],
+  withdraw_all: [96, 246, 166, 130, 229, 50, 43, 70],
 } as const;
 
 export const VAULT_STATE_LEN = 74;

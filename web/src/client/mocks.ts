@@ -33,6 +33,7 @@ export function mockWalletLamports(owner: string): number {
   if (typeof localStorage === "undefined") return DEMO_WALLET_LAMPORTS;
   return Number(localStorage.getItem(walletKey(owner)) ?? DEMO_WALLET_LAMPORTS);
 }
+/** Negative lamports credit the wallet (withdrawals). */
 export function mockDebitWallet(owner: string, lamports: number) {
   localStorage.setItem(walletKey(owner), String(mockWalletLamports(owner) - lamports));
 }
