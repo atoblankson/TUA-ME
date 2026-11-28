@@ -5,6 +5,9 @@ for funds deposited in an owner-controlled vault.
 
 ## Anchor
 
+Devnet Program ID: `HDsVa4XLb93EaX3o2hoaUPkpjn3GkCWwD9Jfi6bJUtSj`.
+[View the program on Solana Explorer](https://explorer.solana.com/address/HDsVa4XLb93EaX3o2hoaUPkpjn3GkCWwD9Jfi6bJUtSj?cluster=devnet).
+
 Run `anchor build` and `anchor test` from `anchor/` with Anchor 1.2.2 and
 the Solana build toolchain. Run `cargo test --manifest-path anchor/Cargo.toml`
 from the repo root for the Rust policy unit tests. Before deploying, sync the program ID to the
@@ -12,8 +15,8 @@ deployment keypair with `anchor keys sync`, rebuild, then use
 `anchor deploy --provider.cluster devnet`. Set the resulting Devnet ID in
 `NEXT_PUBLIC_PROGRAM_ID` and share the generated
 `anchor/target/idl/kasapay_vault.json` with the frontend by replacing
-`web/src/lib/anchor/kasapay_vault.json`. The checked-in IDL is for integration
-and currently has a pre-deployment program address.
+`web/src/lib/anchor/kasapay_vault.json`. The checked-in IDL uses the Devnet
+program address above.
 
 The program allows one payment per vault in a transaction and tracks spending over
 a 24-hour window. The owner can pause transfers or withdraw the treasury's

@@ -2,7 +2,10 @@
 anchor_version = "1.2.2"
 
 [programs.localnet]
-kasapay_vault = "5tbixPL51XGx4dizs1gBsvuRoxSDm2WYLE5X521S9Tf"
+kasapay_vault = "HDsVa4XLb93EaX3o2hoaUPkpjn3GkCWwD9Jfi6bJUtSj"
+
+[programs.devnet]
+kasapay_vault = "HDsVa4XLb93EaX3o2hoaUPkpjn3GkCWwD9Jfi6bJUtSj"
 
 [provider]
 cluster = "localnet"

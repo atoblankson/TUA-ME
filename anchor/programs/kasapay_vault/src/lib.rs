@@ -14,7 +14,7 @@ use state::VaultState;
 
 const VAULT_TREASURY_SEED: &[u8] = b"vault_treasury";
 
-declare_id!("5tbixPL51XGx4dizs1gBsvuRoxSDm2WYLE5X521S9Tf");
+declare_id!("HDsVa4XLb93EaX3o2hoaUPkpjn3GkCWwD9Jfi6bJUtSj");
 
 #[program]
 pub mod kasapay_vault {
