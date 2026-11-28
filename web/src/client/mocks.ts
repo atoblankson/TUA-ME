@@ -1,0 +1,88 @@
+// Stand-ins until Stephen's APIs + program land. Vault state persists in localStorage per owner.
+import type { Contact, SimulateRequest, SimulateResult, VaultView } from "../types/kasapay";
+import { checkTransfer, remainingDaily } from "./policy";
+import { toLamports, toSol } from "./config";
+
+export const MOCK_CONTACTS: Contact[] = [
+  { name: "Kwame", pubkey: "9aBqX3yR7tW2mN5kP8vL4cJ6hF1dS0gE3xQzUoYiTnM" },
+  { name: "Ama", pubkey: "4hTnR8wQ2eY6uI9oP3aS5dF7gH1jK0lZxCvBnMqWeRt" },
+];
+
+const key = (owner: string) => `kasapay.mockVault.${owner}`;
+const now = () => Math.floor(Date.now() / 1000);
+const delay = (ms = 550) => new Promise((r) => setTimeout(r, ms));
+
+export async function mockFetchVault(owner: string): Promise<VaultView | null> {
+  const raw = localStorage.getItem(key(owner));
+  return raw ? (JSON.parse(raw) as VaultView) : null;
+}
+
+export function mockSaveVault(v: VaultView) {
+  localStorage.setItem(key(v.owner), JSON.stringify(v));
+}
+
+export function mockClearVault(owner: string) {
+  localStorage.removeItem(key(owner));
+}
+
+export async function mockSimulate(req: SimulateRequest): Promise<SimulateResult> {
+  await delay();
+  const input = req.recipientInput.trim();
+  const lower = input.toLowerCase();
+  const contact = MOCK_CONTACTS.find((c) => c.name.toLowerCase() === lower);
+  const vault = await mockFetchVault(req.ownerPubkey);
+  const amount = toLamports(req.amountSol);
+  const reasons = vault ? checkTransfer(vault, amount, now()) : ["No vault set up yet"];
+
+  const looksLikeScam =
+    lower.includes("fake") || lower.includes("airdrop") || lower.includes("drain") || lower.includes("claim") || lower.includes(".xyz");
+
+  let firecrawlNotes = "No scam indicators found.";
+  if (!contact) {
+    if (looksLikeScam) {
+      firecrawlNotes = "Firecrawl alert: Phishing / unverified airdrop pattern detected.";
+      reasons.push("Flagged by Firecrawl risk engine");
+    } else {
+      firecrawlNotes = "Unknown recipient — no verified reputation data.";
+      reasons.push("Recipient is not in your trusted contacts");
+    }
+  }
+
+  const allowed = reasons.length === 0;
+  const remaining = vault ? toSol(remainingDaily(vault, now())) : 0;
+  const perTxSol = vault ? toSol(vault.perTxLimit) : 0.5;
+  const dailySol = vault ? toSol(vault.dailyLimit) : 1;
+
+  return {
+    allowed,
+    riskLevel: allowed ? "LOW" : "HIGH",
+    resolvedRecipient: contact?.pubkey ?? null,
+    recipientLabel: contact ? `${contact.name} (Saved Contact)` : input,
+    amountSol: req.amountSol,
+    remainingDailySol: allowed ? Math.max(0, remaining - req.amountSol) : remaining,
+    simulationSuccess: allowed,
+    firecrawlNotes,
+    blockReasons: reasons,
+    voiceSummary: allowed
+      ? `This will send ${req.amountSol} SOL to ${contact!.name}. It is within your ${dailySol} SOL daily limit and ${perTxSol} SOL per-transaction limit. Tap Approve on your screen to sign.`
+      : `Blocked. ${reasons.join(". ")}.`,
+  };
+}
+
+/** Pretend to sign+send: applies the transfer to the mock vault and returns a fake signature. */
+export async function mockExecute(owner: string, amountSol: number): Promise<string> {
+  await delay(900);
+  const v = await mockFetchVault(owner);
+  if (!v) throw new Error("No vault");
+  const amount = toLamports(amountSol);
+  const reasons = checkTransfer(v, amount, now());
+  if (reasons.length) throw new Error(reasons.includes("Exceeds daily limit") ? "ExceedsDailyLimit" : "ExceedsPerTxLimit");
+  const reset = now() - v.lastResetTs >= 86_400;
+  mockSaveVault({
+    ...v,
+    spentToday: (reset ? 0 : v.spentToday) + amount,
+    lastResetTs: reset ? now() : v.lastResetTs,
+    treasuryLamports: v.treasuryLamports - amount,
+  });
+  return "KasaDemo" + Math.random().toString(36).slice(2, 12);
+}
