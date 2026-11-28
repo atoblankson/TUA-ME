@@ -1,26 +1,24 @@
 @import "tailwindcss";
 
-:root {
-  --background: #ffffff;
-  --foreground: #171717;
-}
-
+/* Dark canvas with Solana's own green + violet pair; the gradient is used once (header rule), never on surfaces. */
 @theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
+  --color-canvas: #0d0d12;
+  --color-surface: #15151c;
+  --color-line: #26262f;
+  --color-ink: #ececf1;
+  --color-muted: #8d8d9b;
+  --color-accent: #14f195;
+  --color-accent-hover: #4af5b0;
+  --color-on-accent: #0b0b0f;
+  --color-violet: #9945ff;
   --font-sans: var(--font-geist-sans);
   --font-mono: var(--font-geist-mono);
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
+:root {
+  color-scheme: dark;
 }
 
-body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+::selection {
+  background: color-mix(in srgb, var(--color-violet) 45%, transparent);
 }
