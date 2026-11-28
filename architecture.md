@@ -58,7 +58,7 @@ flowchart TB
 ## 2. Repository Structure (Monorepo)
 
 ```text
-PROJECTPAYLINK/
+KasaPay/
 ├── project.md                  # Plain-English project brief
 ├── architecture.md             # This file
 ├── roadmap.md                  # PRD, milestones, and team task split
