@@ -1,7 +1,8 @@
 # KasaPay
 
-KasaPay previews voice-initiated SOL transfers and enforces spending policies
-for funds deposited in an owner-controlled vault.
+KasaPay is a voice-first Solana wallet copilot that checks vault balances and
+spending limits, screens links for scam risk, previews SOL transfers, and
+enforces spending policies for funds deposited in an owner-controlled vault.
 
 ## Anchor
 

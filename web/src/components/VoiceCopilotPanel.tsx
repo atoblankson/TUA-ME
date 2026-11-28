@@ -1,16 +1,27 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
-import Card, { btnCls, inputCls } from "./Card";
-import type { SimulateRequest, SimulateResult } from "@/types/kasapay";
-import { VAPI_ASSISTANT_ID, VAPI_PUBLIC_KEY } from "@/client/config";
+import type { SimulateRequest, SimulateResult, VaultView } from "@/types/kasapay";
+import { displayRecipient, toSol, VAPI_ASSISTANT_ID, VAPI_PUBLIC_KEY } from "@/client/config";
+import { checkRisk, getContacts } from "@/client/api";
+import { parseCopilotIntent } from "@/client/copilotIntent";
+import { remainingDaily } from "@/client/policy";
+import { mockWalletLamports } from "@/client/mocks";
+import { isMock, updatePolicy, type VaultCtx } from "@/client/vault";
+import Headline from "./Headline";
+import Orb from "./Orb";
+import ChipRow, { type PromptChip } from "./ChipRow";
+import CommandBar from "./CommandBar";
+import ReplyBubble from "./ReplyBubble";
+import type { NavTab } from "./Sidebar";
 
 type Line = { role: string; text: string; final: boolean };
 type ToolArgs = Omit<SimulateRequest, "ownerPubkey">;
 
-const DEMO_PROMPTS = [
-  { label: "Pay a contact", command: "Send 0.1 SOL to Kwame" },
-  { label: "Over your limit", command: "Send 5 SOL to 6Fu1yR6g2mAo5PiKxN77hvWmMYkBR3Y4oEz2Y3YBnhZ5" },
-  { label: "Suspicious site", command: "Send 0.2 SOL to Kwame via fake-airdrop-solana.xyz" },
+const DEMO_PROMPTS: readonly PromptChip[] = [
+  { label: "Check balance", command: "What's my balance?", tone: "info" },
+  { label: "Pay a contact", command: "Send 0.1 SOL to Kwame", tone: "pay" },
+  { label: "Over your limit", command: "Send 5 SOL to 6Fu1yR6g2mAo5PiKxN77hvWmMYkBR3Y4oEz2Y3YBnhZ5", tone: "warn" },
+  { label: "Suspicious site", command: "Send 0.2 SOL to Kwame via fake-airdrop-solana.xyz", tone: "danger" },
 ];
 
 // Prefer the most natural-sounding installed English voice; browser defaults are the robotic ones.
@@ -66,19 +77,39 @@ function speakOutLoud(text: string, onSpeaking: (v: boolean) => void, onWord: ()
  */
 export default function VoiceCopilotPanel({
   ownerPubkey,
+  ctx,
+  vault,
+  onVaultChanged,
+  onPolicyToggled,
+  onClearResult,
   onCheck,
   lastResult,
+  resultKey = 0,
+  checkError = null,
+  onExecuted,
   checking = false,
 }: {
   ownerPubkey: string;
+  ctx: VaultCtx;
+  vault: VaultView;
+  onVaultChanged?: () => void;
+  onPolicyToggled?: (paused: boolean, sig: string) => void;
+  onClearResult?: () => void;
   onCheck: (args: ToolArgs) => void;
   lastResult?: SimulateResult | null;
+  resultKey?: number;
+  checkError?: string | null;
+  onExecuted?: (sig: string, result: SimulateResult) => void;
   checking?: boolean;
+  onNavigate?: (tab: NavTab) => void;
 }) {
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const vapiRef = useRef<any>(null);
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const recognitionRef = useRef<any>(null);
   const [status, setStatus] = useState<"idle" | "connecting" | "live">("idle");
   const [speaking, setSpeaking] = useState(false);
+  const [queryBusy, setQueryBusy] = useState(false);
   const [lines, setLines] = useState<Line[]>([]);
   const [typed, setTyped] = useState("");
   const [muted, setMuted] = useState(false);
@@ -86,8 +117,6 @@ export default function VoiceCopilotPanel({
   const onCheckRef = useRef(onCheck);
   useEffect(() => { onCheckRef.current = onCheck; });
   const lastSpokenRef = useRef<SimulateResult | null>(null);
-  const logRef = useRef<HTMLDivElement>(null);
-  useEffect(() => { logRef.current?.scrollTo({ top: logRef.current.scrollHeight }); }, [lines]);
 
   // The ring reacts to real sound: Vapi's volume, the mic's level, or TTS word boundaries.
   // Written straight to a CSS variable so 60fps updates don't re-render React.
@@ -161,15 +190,115 @@ export default function VoiceCopilotPanel({
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [lastResult, status, muted]);
 
-  function runCommand(command: string): boolean {
-    const m = command.match(/send\s+([\d.]+)\s*sol\s+to\s+(.+?)(?:\s+(?:via|on|at)\s+(\S+?))?[.!?]*\s*$/i);
-    if (!m) {
-      setError('Try: "Send 0.1 SOL to Kwame"');
-      return false;
+  function speakReply(text: string, flashKind?: "ok" | "bad") {
+    setLines((p) => [...p, { role: "assistant", text, final: true }]);
+    if (flashKind) flash(flashKind);
+    if (status !== "live" && !muted) speakOutLoud(text, setSpeaking, () => pulse(0.7));
+  }
+
+  async function handleCopilotQuery(intent: ReturnType<typeof parseCopilotIntent>) {
+    onClearResult?.();
+    const mock = isMock(ctx);
+    setQueryBusy(true);
+    try {
+      if (intent.kind === "balance") {
+        const walletLamports = mock
+          ? mockWalletLamports(ownerPubkey)
+          : await ctx.connection.getBalance(ctx.owner).catch(() => null);
+        const vaultSol = toSol(vault.treasuryLamports).toFixed(3);
+        const walletPart =
+          walletLamports !== null ? ` and ${toSol(walletLamports).toFixed(3)} SOL in your connected wallet` : "";
+        speakReply(`You have ${vaultSol} SOL in your Policy Vault${walletPart}.`, "ok");
+        return;
+      }
+
+      if (intent.kind === "limits") {
+        const nowSec = Math.floor(Date.now() / 1000);
+        const leftSol = toSol(remainingDaily(vault, nowSec)).toFixed(3);
+        const dailySol = toSol(vault.dailyLimit).toFixed(2);
+        const perTxSol = toSol(vault.perTxLimit).toFixed(2);
+        const statusNote = vault.isPaused ? " Your vault is currently paused." : "";
+        speakReply(
+          `You have ${leftSol} SOL left in today's ${dailySol} SOL daily limit, with a ${perTxSol} SOL max per transfer.${statusNote}`,
+          vault.isPaused ? "bad" : "ok",
+        );
+        return;
+      }
+
+      if (intent.kind === "risk_check") {
+        const res = await checkRisk(intent.target, mock);
+        const flagged = res.status === "flagged";
+        speakReply(
+          flagged
+            ? `Warning for ${intent.target}: ${res.notes}`
+            : `Checked ${intent.target}: ${res.notes}`,
+          flagged ? "bad" : "ok",
+        );
+        return;
+      }
+
+      if (intent.kind === "pause_vault" || intent.kind === "resume_vault") {
+        const pause = intent.kind === "pause_vault";
+        if (vault.isPaused === pause) {
+          speakReply(pause ? "Your vault is already paused." : "Your vault is already active.", "ok");
+          return;
+        }
+        const sig = await updatePolicy(ctx, vault.dailyLimit, vault.perTxLimit, pause);
+        if (onPolicyToggled) onPolicyToggled(pause, sig);
+        else onVaultChanged?.();
+        speakReply(
+          pause
+            ? "Vault paused. All outgoing transfers are locked on-chain until you resume."
+            : "Vault resumed. Transfers within your limits are active again.",
+          "ok",
+        );
+        return;
+      }
+
+      if (intent.kind === "contacts") {
+        const list = await getContacts(mock);
+        const msg = list.length
+          ? `Your saved contacts are ${list.map((c) => c.name).join(", ")}.`
+          : "You don't have any saved contacts yet.";
+        speakReply(msg, "ok");
+        return;
+      }
+
+      if (intent.kind === "help") {
+        speakReply(
+          'I am your Solana wallet copilot. You can ask for your balance or daily limits, check if a link is safe, pause or resume your vault, list contacts, or say "Send 0.1 SOL to Kwame" to preview a transfer safely.',
+          "ok",
+        );
+        return;
+      }
+
+      if (intent.kind === "unknown") {
+        speakReply(
+          'I did not catch a Solana wallet action there. Try asking "What\'s my balance?", "How much can I spend today?", "Is fake-airdrop-solana.xyz safe?", "Pause my vault", or "Send 0.1 SOL to Kwame".',
+        );
+      }
+    } catch (e) {
+      setError(String((e as Error).message ?? e));
+      flash("bad");
+    } finally {
+      setQueryBusy(false);
     }
+  }
+
+  function runCommand(command: string): boolean {
+    if (!command.trim()) return false;
+    const intent = parseCopilotIntent(command);
     setError(null);
     setLines((p) => [...p, { role: "user", text: command, final: true }]);
-    onCheck({ amountSol: Number(m[1]), recipientInput: m[2].trim(), ...(m[3] ? { targetUrlOrToken: m[3] } : {}) });
+    if (intent.kind === "send") {
+      onCheck({
+        amountSol: intent.amountSol,
+        recipientInput: intent.recipientInput,
+        ...(intent.targetUrlOrToken ? { targetUrlOrToken: intent.targetUrlOrToken } : {}),
+      });
+    } else {
+      void handleCopilotQuery(intent);
+    }
     return true;
   }
 
@@ -186,6 +315,7 @@ export default function VoiceCopilotPanel({
     const rec = new SR();
     rec.lang = "en-US";
     rec.interimResults = false;
+    recognitionRef.current = rec;
     setStatus("live");
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     rec.onresult = (ev: any) => {
@@ -198,7 +328,11 @@ export default function VoiceCopilotPanel({
       setStatus("idle");
       stopMic();
     };
-    rec.onend = () => { setStatus("idle"); stopMic(); };
+    rec.onend = () => {
+      recognitionRef.current = null;
+      setStatus("idle");
+      stopMic();
+    };
     rec.start();
     startMicMeter();
   }
@@ -225,10 +359,16 @@ export default function VoiceCopilotPanel({
         }
         if (m.type === "tool-calls") {
           for (const call of m.toolCallList ?? []) {
-            if (call.function?.name !== "simulate_and_check_risk") continue;
-            const a = call.function.arguments;
+            const name = call.function?.name;
+            const a = call.function?.arguments;
             const args = typeof a === "string" ? JSON.parse(a) : a;
-            onCheckRef.current({ ...args, amountSol: Number(args.amountSol) });
+            if (name === "simulate_and_check_risk") {
+              onCheckRef.current({ ...args, amountSol: Number(args.amountSol) });
+            } else if (name === "get_vault_status") {
+              void handleCopilotQuery({ kind: "balance" });
+            } else if (name === "check_site_risk" && typeof args?.target === "string") {
+              void handleCopilotQuery({ kind: "risk_check", target: args.target });
+            }
           }
         }
       });
@@ -241,87 +381,116 @@ export default function VoiceCopilotPanel({
     }
   }
 
-  function stop() { vapiRef.current?.stop(); setStatus("idle"); }
+  function stop() {
+    vapiRef.current?.stop();
+    try { recognitionRef.current?.stop(); } catch { /* ignore */ }
+    recognitionRef.current = null;
+    stopMic();
+    setStatus("idle");
+  }
+
+  function clearSession() {
+    stop();
+    if (typeof window !== "undefined" && "speechSynthesis" in window) {
+      window.speechSynthesis.cancel();
+    }
+    setSpeaking(false);
+    setLines([]);
+    setError(null);
+    onClearResult?.();
+  }
 
   function submitTyped(e: React.FormEvent) {
     e.preventDefault();
     if (runCommand(typed)) setTyped("");
   }
 
+  function handleExecuted(sig: string, res: SimulateResult) {
+    onExecuted?.(sig, res);
+    const recipient = displayRecipient(res.recipientLabel);
+    speakReply(
+      `Sent ${res.amountSol} SOL to ${recipient}. You have ${res.remainingDailySol.toFixed(3)} SOL left in today's daily limit.`,
+      "ok",
+    );
+  }
+
+  function handleExecutionError(msg: string) {
+    speakReply(`The transfer was not sent: ${msg}`, "bad");
+  }
+
+  function toggleMute() {
+    setMuted((m) => !m);
+    if (!muted && typeof window !== "undefined" && "speechSynthesis" in window) {
+      window.speechSynthesis.cancel();
+    }
+  }
+
   const live = status === "live";
+  const connecting = status === "connecting";
+  const busy = checking || queryBusy;
+  const showDrawer = lines.length > 0 || live || connecting || busy || !!lastResult;
+
   return (
-    <Card>
-      <div className="mb-5 flex items-center justify-between gap-4">
-        <div className="flex items-center gap-4">
-          <span className="relative shrink-0">
-          <span
-            ref={ringRef}
-            aria-hidden="true"
-            style={{ transform: "scale(calc(1 + var(--lvl, 0) * 0.35))" }}
-            className={`pointer-events-none absolute -inset-1.5 rounded-full border-2 transition-[opacity,border-color] duration-200 ease-out motion-reduce:transform-none! data-[flash=bad]:border-red-400 data-[flash=bad]:opacity-100 data-[flash=ok]:border-accent data-[flash=ok]:opacity-100 ${live ? "border-violet opacity-100" : speaking ? "border-accent opacity-80" : "border-transparent opacity-0"}`}
-          />
-          {checking && (
-            <span aria-hidden="true" className="pointer-events-none absolute -inset-1.5 animate-spin rounded-full border-2 border-line border-t-accent [animation-duration:1.1s] motion-reduce:animate-none" />
-          )}
-          <button
-            onClick={live ? stop : start}
-            disabled={status === "connecting"}
-            aria-label={live ? "Stop listening" : "Start speaking"}
-            className={`flex h-12 w-12 shrink-0 items-center justify-center rounded-full transition-[transform,background-color] duration-100 active:scale-95 motion-reduce:active:scale-100 disabled:opacity-50 ${live ? "bg-violet text-white hover:bg-violet/85" : "bg-accent text-on-accent hover:bg-accent-hover"}`}
-          >
-            {live ? (
-              <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><rect x="3" y="3" width="10" height="10" rx="1.5" fill="currentColor" /></svg>
-            ) : (
-              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3" /><path d="M5 11a7 7 0 0 0 14 0M12 18v3" /></svg>
-            )}
-          </button>
-          </span>
-          <div>
-            <h2 className="font-semibold text-ink">
-              {live ? "Listening…" : checking ? "Checking…" : speaking ? "KasaPay is replying" : status === "connecting" ? "Connecting…" : "Who do you want to pay?"}
-            </h2>
-            <p className="text-sm text-muted">Tap the mic and say something like “Send 0.1 SOL to Kwame”.</p>
-          </div>
-        </div>
-        <button
-          type="button"
-          onClick={() => {
-            setMuted((m) => !m);
-            if (!muted && typeof window !== "undefined" && "speechSynthesis" in window) window.speechSynthesis.cancel();
-          }}
-          aria-pressed={muted}
-          className="shrink-0 text-sm text-muted underline-offset-4 hover:text-ink hover:underline"
-        >
-          {muted ? "Unmute replies" : "Mute replies"}
-        </button>
+    <div className="flex min-h-screen flex-col items-center justify-between px-4 pb-24 pt-16 md:pb-8 md:pt-[7vh]">
+      {/* Top Hero: Headline + Orb (stays full-size and centered) */}
+      <div className="flex shrink-0 flex-col items-center gap-6 transition-all duration-500 sm:gap-8">
+        <Headline />
+        <Orb
+          status={status}
+          speaking={speaking}
+          checking={busy}
+          muted={muted}
+          hideReflection={showDrawer}
+          ringRef={ringRef}
+          onToggleVoice={live ? stop : start}
+          onToggleMute={toggleMute}
+        />
       </div>
 
-      <div ref={logRef} className="mb-3 h-40 space-y-1.5 overflow-y-auto rounded-lg bg-canvas p-3 text-sm border border-line" aria-live="polite">
-        {lines.length === 0 && <p className="text-muted">Your conversation will show here.</p>}
-        {lines.map((l, i) => (
-          <p key={i} className={l.final ? "" : "opacity-60"}>
-            <span className={"font-medium text-ink"}>
-              {l.role === "user" ? "You" : "KasaPay"}:{" "}
-            </span>
-            <span className="text-ink">{l.text}</span>
+      {/* Error banner (when preflight throws before a result returns) */}
+      {checkError || error ? (
+        <div className="my-2 flex w-full max-w-[660px] flex-col items-center gap-2">
+          <p role="alert" className="w-full rounded-2xl border border-amber-200 bg-amber-50/90 px-4 py-2 text-xs font-medium text-amber-800">
+            {checkError || error}
           </p>
-        ))}
-      </div>
+        </div>
+      ) : null}
 
-      <form onSubmit={submitTyped} className="flex gap-2">
-        <label htmlFor="typed-cmd" className="sr-only">Type a payment</label>
-        <input id="typed-cmd" className={`${inputCls} mt-0`} placeholder="Or type it: Send 0.1 SOL to Kwame" value={typed} onChange={(e) => setTyped(e.target.value)} />
-        <button className={btnCls}>Check</button>
-      </form>
-      <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1 text-sm">
-        <span className="text-muted">Try an example:</span>
-        {DEMO_PROMPTS.map((p) => (
-          <button key={p.label} type="button" onClick={() => runCommand(p.command)} className="text-accent underline-offset-4 hover:underline">
-            {p.label}
-          </button>
-        ))}
+      {/* Bottom pinned zone: Chips above, then Voice/Approval drawer tucked directly behind CommandBar */}
+      <div className="flex w-full shrink-0 flex-col items-center gap-2.5">
+        <ChipRow
+          chips={DEMO_PROMPTS}
+          onSelectChip={(cmd) => runCommand(cmd)}
+        />
+        <div className="flex w-full max-w-[660px] flex-col items-center">
+          {showDrawer && (
+            <ReplyBubble
+              lines={lines}
+              status={status}
+              speaking={speaking}
+              checking={busy}
+              muted={muted}
+              ctx={ctx}
+              pendingResult={lastResult}
+              resultKey={resultKey}
+              onExecuted={handleExecuted}
+              onExecutionError={handleExecutionError}
+              onToggleVoice={live ? stop : start}
+              onToggleMute={toggleMute}
+              onClose={live || connecting ? stop : clearSession}
+            />
+          )}
+          <CommandBar
+            value={typed}
+            onChange={setTyped}
+            onSubmit={submitTyped}
+            onToggleVoice={live ? stop : start}
+            live={live}
+            connecting={connecting}
+            checking={busy}
+          />
+        </div>
       </div>
-      {error && <p role="alert" className="mt-2 text-sm text-amber-400">{error}</p>}
-    </Card>
+    </div>
   );
 }

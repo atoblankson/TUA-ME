@@ -1,0 +1,43 @@
+[
+  {
+    "type": "function",
+    "function": {
+      "name": "simulate_and_check_risk",
+      "description": "Check a proposed KasaPay SOL payment before asking the user to approve it.",
+      "parameters": {
+        "type": "object",
+        "required": ["recipientInput", "amountSol"],
+        "properties": {
+          "recipientInput": { "type": "string" },
+          "amountSol": { "type": "string", "description": "Positive SOL amount as a decimal string." },
+          "targetUrlOrToken": { "type": "string" }
+        }
+      }
+    }
+  },
+  {
+    "type": "function",
+    "function": {
+      "name": "get_vault_status",
+      "description": "Read the user's on-chain Policy Vault balance, wallet SOL balance, daily spending limits, and paused state.",
+      "parameters": {
+        "type": "object",
+        "properties": {}
+      }
+    }
+  },
+  {
+    "type": "function",
+    "function": {
+      "name": "check_site_risk",
+      "description": "Check a website URL, domain, token, or address for reported Solana scam or phishing signals.",
+      "parameters": {
+        "type": "object",
+        "required": ["target"],
+        "properties": {
+          "target": { "type": "string", "description": "Domain, URL, token, or address to inspect." }
+        }
+      }
+    }
+  }
+]

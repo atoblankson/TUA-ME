@@ -8,6 +8,36 @@ export const MOCK_CONTACTS: Contact[] = [
   { name: "Ama", pubkey: "4hTnR8wQ2eY6uI9oP3aS5dF7gH1jK0lZxCvBnMqWeRt" },
 ];
 
+const CONTACTS_KEY = "kasapay.mockContacts";
+
+export function mockListContacts(): Contact[] {
+  if (typeof localStorage === "undefined") return MOCK_CONTACTS;
+  const raw = localStorage.getItem(CONTACTS_KEY);
+  if (raw === null) return MOCK_CONTACTS;
+  return JSON.parse(raw) as Contact[];
+}
+
+export function mockAddContact(name: string, pubkey: string): Contact[] {
+  const cleanName = name.trim();
+  const cleanPubkey = pubkey.trim();
+  const current = mockListContacts();
+  const filtered = current.filter((c) => c.name.toLowerCase() !== cleanName.toLowerCase());
+  const next = [...filtered, { name: cleanName, pubkey: cleanPubkey }];
+  if (typeof localStorage !== "undefined") {
+    localStorage.setItem(CONTACTS_KEY, JSON.stringify(next));
+  }
+  return next;
+}
+
+export function mockDeleteContact(name: string): Contact[] {
+  const cleanName = name.trim().toLowerCase();
+  const next = mockListContacts().filter((c) => c.name.toLowerCase() !== cleanName);
+  if (typeof localStorage !== "undefined") {
+    localStorage.setItem(CONTACTS_KEY, JSON.stringify(next));
+  }
+  return next;
+}
+
 const key = (owner: string) => `kasapay.mockVault.${owner}`;
 const now = () => Math.floor(Date.now() / 1000);
 const delay = (ms = 550) => new Promise((r) => setTimeout(r, ms));
@@ -42,7 +72,7 @@ export async function mockSimulate(req: SimulateRequest): Promise<SimulateResult
   await delay();
   const input = req.recipientInput.trim();
   const lower = input.toLowerCase();
-  const contact = MOCK_CONTACTS.find((c) => c.name.toLowerCase() === lower);
+  const contact = mockListContacts().find((c) => c.name.toLowerCase() === lower);
   const vault = await mockFetchVault(req.ownerPubkey);
   const amount = toLamports(req.amountSol);
   const reasons = vault ? checkTransfer(vault, amount, now()) : ["No vault set up yet"];

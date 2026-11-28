@@ -9,7 +9,8 @@ export function validSecret(supplied, expected) {
 }
 
 export async function contactStore(path = '', init = {}) {
-  const { SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY: key } = process.env;
+  const SUPABASE_URL = process.env.SUPABASE_URL || process.env.NEXT_PUBLIC_SUPABASE_URL;
+  const key = process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
   if (!SUPABASE_URL || !key) return null;
   const response = await fetch(new URL('/rest/v1/contacts' + path, SUPABASE_URL), {
     ...init,

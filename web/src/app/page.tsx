@@ -1,14 +1,13 @@
 "use client";
 import { useState } from "react";
 import { useWallet } from "@/client/wallet";
-import WalletConnectButton from "@/components/WalletConnectButton";
 import VaultSetupCard from "@/components/VaultSetupCard";
 import PolicyLimitsForm from "@/components/PolicyLimitsForm";
 import ContactsList from "@/components/ContactsList";
 import VoiceCopilotPanel from "@/components/VoiceCopilotPanel";
-import RiskReportCard from "@/components/RiskReportCard";
 import AuditLogCard, { type AuditEntry } from "@/components/AuditLogCard";
-import { btnCls } from "@/components/Card";
+import AppShell from "@/components/AppShell";
+import type { NavTab } from "@/components/Sidebar";
 import { useDemoWallet } from "@/components/Providers";
 import { useVault } from "@/hooks/useVault";
 import { simulateAndCheck } from "@/client/api";
@@ -16,15 +15,15 @@ import { isMock } from "@/client/vault";
 import type { SimulateRequest, SimulateResult } from "@/types/kasapay";
 
 export default function Home() {
-  const { publicKey } = useWallet();
-  const { setDemoActive } = useDemoWallet();
+  const { publicKey, disconnect } = useWallet();
+  const { demoActive, setDemoActive } = useDemoWallet();
   const { ctx, vault, loading, error, refresh } = useVault();
   const [result, setResult] = useState<SimulateResult | null>(null);
   const [checking, setChecking] = useState(false);
   const [checkError, setCheckError] = useState<string | null>(null);
   const [resultKey, setResultKey] = useState(0);
   const [audit, setAudit] = useState<AuditEntry[]>([]);
-  const [tab, setTab] = useState<"pay" | "limits" | "contacts" | "activity">("pay");
+  const [tab, setTab] = useState<NavTab>("pay");
 
   const ownerAddr = ctx?.owner.toBase58() ?? publicKey?.toBase58();
 
@@ -71,76 +70,133 @@ export default function Home() {
     refresh();
   }
 
+  function handlePolicyToggled(paused: boolean, sig: string) {
+    setAudit((prev) => [
+      {
+        id: crypto.randomUUID(),
+        ts: new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", second: "2-digit" }),
+        status: "POLICY",
+        recipientLabel: paused ? "Vault paused" : "Vault resumed",
+        amountSol: 0,
+        detail: paused
+          ? "Outgoing transfers locked on-chain via voice command."
+          : "Transfers within your limits resumed via voice command.",
+        sig,
+      },
+      ...prev,
+    ]);
+    refresh();
+  }
+
   function handleResetDemo() {
     setResult(null);
     setAudit([]);
     refresh();
   }
 
-  const tabs = [
-    { id: "pay", label: "Pay" },
-    { id: "limits", label: "Limits" },
-    { id: "contacts", label: "Contacts" },
-    { id: "activity", label: audit.length ? `Activity (${audit.length})` : "Activity" },
-  ] as const;
+  function handleDisconnect() {
+    if (publicKey) disconnect();
+    if (demoActive) setDemoActive(false);
+  }
 
   return (
-    <>
-    <div aria-hidden="true" className="h-0.5 bg-gradient-to-r from-violet to-accent" />
-    <div className="mx-auto max-w-3xl px-4 pb-16">
-      <header className="flex flex-wrap items-center justify-between gap-4 py-5">
-        <span className="text-lg font-semibold tracking-tight">KasaPay</span>
-        <WalletConnectButton onResetDemo={handleResetDemo} vault={vault} />
-      </header>
-
+    <AppShell
+      activeTab={tab}
+      onSelectTab={setTab}
+      activityCount={audit.length}
+      connected={!!publicKey || demoActive}
+      onDisconnect={handleDisconnect}
+      onResetDemo={handleResetDemo}
+      vault={vault}
+      navDisabled={!vault}
+    >
       {!ctx ? (
-        <section className="mx-auto mt-16 max-w-md text-center">
-          <h1 className="text-3xl font-semibold tracking-tight text-balance">Pay by voice, within limits you set.</h1>
-          <p className="mt-3 text-muted">
-            Your spending limits live on Solana. KasaPay checks every payment against them, and against known scam sites, before you sign.
-          </p>
-          <button onClick={() => setDemoActive(true)} className={`${btnCls} mt-8 w-full sm:w-auto`}>
-            Try the demo wallet
-          </button>
-          <p className="mt-3 text-sm text-muted">Or connect a Devnet wallet above.</p>
+        <section className="flex min-h-screen items-center justify-center px-4 pb-20 md:pb-6">
+          <div className="glass-panel max-w-md rounded-[28px] p-8 text-center sm:p-10">
+            <div className="mx-auto mb-5 flex h-16 w-16 items-center justify-center rounded-full bg-gradient-to-br from-[#E879C8] via-[#F3A6E0] to-[#4FD1D9] text-white shadow-lg shadow-pink-500/20">
+              <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
+                <rect x="9" y="3" width="6" height="11" rx="3" />
+                <path d="M5 11a7 7 0 0 0 14 0M12 18v3" />
+              </svg>
+            </div>
+            <h1 className="text-3xl font-bold tracking-tight text-balance text-ink sm:text-4xl">
+              Talk to your Solana wallet, within limits you set.
+            </h1>
+            <p className="mt-3 text-sm leading-relaxed text-muted sm:text-base">
+              Check balances, screen scam links, and send SOL by voice — with spending limits enforced on Solana before you sign.
+            </p>
+            <button
+              onClick={() => setDemoActive(true)}
+              className="mt-7 w-full rounded-full bg-gradient-to-r from-[#F472B6] to-[#EC4899] px-6 py-3 text-sm font-semibold text-white shadow-md shadow-pink-500/25 transition hover:-translate-y-0.5 hover:brightness-105 sm:w-auto"
+            >
+              Try the demo wallet
+            </button>
+            <p className="mt-3 text-xs text-muted">Or connect a Devnet wallet top-right.</p>
+          </div>
         </section>
       ) : loading && !vault ? (
-        <p className="mt-10 text-sm text-muted">Loading your vault…</p>
+        <div className="flex min-h-screen items-center justify-center px-4">
+          <div className="glass-panel rounded-[24px] px-6 py-4 text-sm text-muted">
+            Loading your vault…
+          </div>
+        </div>
       ) : !vault ? (
-        <div className="mx-auto mt-6 max-w-md space-y-4">
-          {error && <p role="alert" className="text-sm text-red-400">{error}</p>}
-          <VaultSetupCard ctx={ctx} onDone={refresh} />
+        <div className="flex min-h-screen items-center justify-center px-4 pb-24 pt-20 md:py-6">
+          <div className="w-full max-w-md space-y-4">
+            {error && <p role="alert" className="rounded-2xl bg-rose-50 px-4 py-2 text-sm text-rose-600">{error}</p>}
+            <VaultSetupCard ctx={ctx} onDone={refresh} />
+          </div>
         </div>
       ) : (
-        <>
-          <nav aria-label="Sections" className="mb-6 flex gap-1 border-b border-line">
-            {tabs.map((t) => (
-              <button
-                key={t.id}
-                onClick={() => setTab(t.id)}
-                aria-current={tab === t.id ? "page" : undefined}
-                className={`-mb-px border-b-2 px-3 py-2.5 text-sm font-medium ${tab === t.id ? "border-accent text-ink" : "border-transparent text-muted hover:text-ink"}`}
-              >
-                {t.label}
-              </button>
-            ))}
-          </nav>
-          {error && <p role="alert" className="mb-4 text-sm text-red-400">{error}</p>}
-          <main className="space-y-5">
-            <div hidden={tab !== "pay"} className="space-y-5">
-                <VoiceCopilotPanel ownerPubkey={ctx.owner.toBase58()} onCheck={runCheck} lastResult={result} checking={checking} />
-                {checkError && <p role="alert" className="text-sm text-red-400">{checkError}</p>}
-                {result && !checking && <RiskReportCard key={resultKey} result={result} ctx={ctx} onExecuted={handleExecuted} />}
+        <main>
+          {error && (
+            <div className="mx-auto max-w-[900px] px-4 pt-16">
+              <p role="alert" className="rounded-2xl bg-rose-50 px-4 py-2 text-sm text-rose-600">{error}</p>
             </div>
-            <div hidden={tab !== "limits"}>
-              <PolicyLimitsForm key={`${vault.dailyLimit}-${vault.perTxLimit}-${vault.spentToday}-${vault.isPaused}`} ctx={ctx} vault={vault} onChange={refresh} />
-            </div>
-            <div hidden={tab !== "contacts"}><ContactsList mock={isMock(ctx ?? {})} /></div>
-            <div hidden={tab !== "activity"}><AuditLogCard entries={audit} /></div>
-          </main>
-        </>
+          )}
+
+          <div hidden={tab !== "pay"}>
+            <VoiceCopilotPanel
+              ownerPubkey={ctx.owner.toBase58()}
+              ctx={ctx}
+              vault={vault}
+              onVaultChanged={refresh}
+              onPolicyToggled={handlePolicyToggled}
+              onClearResult={() => {
+                setResult(null);
+                setCheckError(null);
+              }}
+              onCheck={runCheck}
+              lastResult={result}
+              resultKey={resultKey}
+              checkError={checkError}
+              onExecuted={handleExecuted}
+              checking={checking}
+              onNavigate={setTab}
+            />
+          </div>
+
+          <div hidden={tab !== "limits"} className="mx-auto max-w-[900px] px-4 pb-28 pt-20 md:pb-12">
+            <h1 className="mb-5 text-2xl font-bold tracking-tight text-ink sm:text-3xl">Spending Limits</h1>
+            <PolicyLimitsForm
+              key={`${vault.dailyLimit}-${vault.perTxLimit}-${vault.spentToday}-${vault.isPaused}`}
+              ctx={ctx}
+              vault={vault}
+              onChange={refresh}
+            />
+          </div>
+
+          <div hidden={tab !== "contacts"} className="mx-auto max-w-[900px] px-4 pb-28 pt-20 md:pb-12">
+            <h1 className="mb-5 text-2xl font-bold tracking-tight text-ink sm:text-3xl">Trusted Contacts</h1>
+            <ContactsList mock={isMock(ctx ?? {})} />
+          </div>
+
+          <div hidden={tab !== "activity"} className="mx-auto max-w-[900px] px-4 pb-28 pt-20 md:pb-12">
+            <h1 className="mb-5 text-2xl font-bold tracking-tight text-ink sm:text-3xl">Activity</h1>
+            <AuditLogCard entries={audit} />
+          </div>
+        </main>
       )}
-    </div>
-    </>
+    </AppShell>
   );
 }

@@ -28,21 +28,25 @@ export default function VaultSetupCard({ ctx, onDone }: { ctx: VaultCtx; onDone:
   }
 
   return (
-    <Card title="Set your spending limits">
-      <p className="mb-4 text-sm text-muted">These limits are stored on Solana. Anything above them is refused, even if the voice assistant is tricked.</p>
-      <form onSubmit={submit} className="space-y-3">
-        <label className="block text-sm text-ink">Daily limit (SOL)
+    <Card title="Set your spending limits" className="animate-slide-up">
+      <p className="mb-4 text-sm text-muted">
+        These limits are stored on Solana. Anything above them is refused, even if the voice assistant is tricked.
+      </p>
+      <form onSubmit={submit} className="space-y-3.5">
+        <label className="block text-sm font-medium text-ink">Daily limit (SOL)
           <input className={inputCls} type="number" step="0.01" min="0" value={daily} onChange={(e) => setDaily(e.target.value)} />
         </label>
-        <label className="block text-sm text-ink">Per-transaction limit (SOL)
+        <label className="block text-sm font-medium text-ink">Per-transaction limit (SOL)
           <input className={inputCls} type="number" step="0.01" min="0" value={perTx} onChange={(e) => setPerTx(e.target.value)} />
         </label>
-        <label className="block text-sm text-ink">Initial deposit (SOL)
+        <label className="block text-sm font-medium text-ink">Initial deposit (SOL)
           <input className={inputCls} type="number" step="0.01" min="0" value={deposit} onChange={(e) => setDeposit(e.target.value)} />
         </label>
-        {invalid && <p className="text-sm text-amber-400">{invalid}</p>}
-        {error && <p role="alert" className="text-sm text-red-400">{error}</p>}
-        <button className={`${btnCls} w-full`} disabled={busy || !!invalid}>{busy ? "Confirm in wallet…" : "Create vault and deposit"}</button>
+        {invalid && <p className="text-sm text-amber-700">{invalid}</p>}
+        {error && <p role="alert" className="rounded-xl bg-rose-50 px-3 py-2 text-sm text-rose-600">{error}</p>}
+        <button className={`${btnCls} w-full`} disabled={busy || !!invalid}>
+          {busy ? "Confirm in wallet…" : "Create vault and deposit"}
+        </button>
       </form>
     </Card>
   );

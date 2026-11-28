@@ -3,6 +3,7 @@ import test from 'node:test';
 import { Keypair, SYSVAR_INSTRUCTIONS_PUBKEY } from '@solana/web3.js';
 import { lamports, transferTransaction } from '../src/lib/anchor/vault.js';
 import { POST as voiceWebhook } from '../src/app/api/vapi/simulate-and-check/route.js';
+import { POST as vaultStatusWebhook } from '../src/app/api/vapi/vault-status/route.js';
 import { POST as addContact } from '../src/app/api/contacts/route.js';
 import vaultIdl from '../src/lib/anchor/kasapay_vault.json' with { type: 'json' };
 
@@ -38,7 +39,16 @@ test('rejects unauthenticated Vapi webhook and contact mutations', async () => {
     body: JSON.stringify(body),
   });
   assert.equal((await voiceWebhook(request({ message: { type: 'tool-calls' } }))).status, 401);
+  assert.equal((await vaultStatusWebhook(request({ message: { type: 'tool-calls' } }))).status, 401);
   assert.equal((await addContact(request({ name: 'Kwame' }))).status, 401);
+});
+
+test('rejects invalid ownerPubkey on vault-status route', async () => {
+  const req = new Request('http://localhost', {
+    method: 'POST',
+    body: JSON.stringify({ ownerPubkey: 'not-a-pubkey' }),
+  });
+  assert.equal((await vaultStatusWebhook(req)).status, 400);
 });
 
 test('rejects zero, fractional lamports, and amounts beyond u64', () => {
