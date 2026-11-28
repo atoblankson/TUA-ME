@@ -21,17 +21,21 @@ export interface SimulateResult {
   voiceSummary: string;
   /** Human-readable reasons when allowed === false. Optional extension; UI falls back to voiceSummary. */
   blockReasons?: string[];
+  /** Echoed from the request so prepare-tx gets the same reputation target. */
+  targetUrlOrToken?: string;
 }
 
 export interface PrepareTxRequest {
   ownerPubkey: string;
   recipientPubkey: string;
   amountSol: number;
+  targetUrlOrToken?: string;
 }
 
 export interface PrepareTxResponse {
   serializedTx: string; // base64
   blockhash: string;
+  lastValidBlockHeight: number;
 }
 
 export interface Contact {

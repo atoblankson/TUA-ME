@@ -4,10 +4,10 @@ import Card from "./Card";
 import type { Contact } from "@/types/kasapay";
 import { getContacts } from "@/client/api";
 
-export default function ContactsList() {
+export default function ContactsList({ mock }: { mock: boolean }) {
   const [contacts, setContacts] = useState<Contact[]>([]);
   const [error, setError] = useState<string | null>(null);
-  useEffect(() => { getContacts().then(setContacts).catch((e) => setError(String(e.message ?? e))); }, []);
+  useEffect(() => { getContacts(mock).then(setContacts).catch((e) => setError(String(e.message ?? e))); }, [mock]);
 
   return (
     <Card title="Trusted contacts">

@@ -1,52 +1,103 @@
-// Vault transactions. Mock/demo path works today; real Anchor tx builders plug in after Handoff 1.
+// Vault reads + transactions. Demo wallet / USE_MOCKS → localStorage mock; otherwise real kasapay_vault on devnet.
+import { Connection, PublicKey, SystemProgram, Transaction, TransactionInstruction, VersionedTransaction } from "@solana/web3.js";
 import type { SimpleConnection, SimplePubkey, WalletContextState } from "@/client/wallet";
 import type { VaultView } from "../types/kasapay";
-import { USE_MOCKS } from "./config";
+import { PROGRAM_ID, RPC_URL, USE_MOCKS } from "./config";
 import { mockExecute, mockFetchVault, mockSaveVault } from "./mocks";
+import { DISC, decodeVaultState, ixData } from "./vaultCodec";
+import { prepareTx } from "./api";
 
 export interface VaultCtx {
   connection: SimpleConnection;
   wallet: WalletContextState;
   owner: SimplePubkey;
+  /** Demo wallet: always uses the mock vault. */
+  demo?: boolean;
 }
 
-const notReady = () => {
-  throw new Error("Real vault client not wired yet — waiting on IDL + Anchor tx builders (set NEXT_PUBLIC_USE_MOCKS=true).");
-};
+export const isMock = (ctx: Pick<VaultCtx, "demo">) => USE_MOCKS || !!ctx.demo;
+
+let rpc: Connection | null = null;
+const conn = () => (rpc ??= new Connection(RPC_URL, "confirmed"));
+const enc = new TextEncoder();
+
+function pdas(owner: PublicKey) {
+  const program = new PublicKey(PROGRAM_ID);
+  const derive = (seed: string) => PublicKey.findProgramAddressSync([enc.encode(seed), owner.toBytes()], program)[0];
+  return { program, state: derive("vault_state"), treasury: derive("vault_treasury") };
+}
+
+const ix = (programId: PublicKey, keys: [PublicKey, boolean, boolean][], data: Uint8Array) =>
+  new TransactionInstruction({
+    programId,
+    keys: keys.map(([pubkey, isSigner, isWritable]) => ({ pubkey, isSigner, isWritable })),
+    data: Buffer.from(data),
+  });
+
+async function signSendConfirm(ctx: VaultCtx, tx: Transaction | VersionedTransaction, blockhash: string, lastValidBlockHeight: number) {
+  if (!ctx.wallet.signTransaction) throw new Error("Connect Phantom or Solflare to sign.");
+  const signed = await ctx.wallet.signTransaction(tx);
+  const sig = await conn().sendRawTransaction(signed.serialize());
+  const res = await conn().confirmTransaction({ signature: sig, blockhash, lastValidBlockHeight }, "confirmed");
+  if (res.value.err) throw new Error(`Transaction failed: ${JSON.stringify(res.value.err)}`);
+  return sig;
+}
+
+async function sendIxs(ctx: VaultCtx, ixs: TransactionInstruction[]) {
+  const owner = new PublicKey(ctx.owner.toBase58());
+  const { blockhash, lastValidBlockHeight } = await conn().getLatestBlockhash();
+  const tx = new Transaction({ feePayer: owner, blockhash, lastValidBlockHeight }).add(...ixs);
+  return signSendConfirm(ctx, tx, blockhash, lastValidBlockHeight);
+}
 
 export async function fetchVault(ctx: VaultCtx): Promise<VaultView | null> {
-  if (USE_MOCKS) return mockFetchVault(ctx.owner.toBase58());
-  return notReady();
+  if (isMock(ctx)) return mockFetchVault(ctx.owner.toBase58());
+  const { state, treasury } = pdas(new PublicKey(ctx.owner.toBase58()));
+  const [[s, t], rent] = await Promise.all([
+    conn().getMultipleAccountsInfo([state, treasury]),
+    conn().getMinimumBalanceForRentExemption(0),
+  ]);
+  if (!s) return null;
+  // Spendable balance excludes the treasury's rent reserve, matching the program.
+  return decodeVaultState(s.data, ctx.owner.toBase58(), Math.max(0, (t?.lamports ?? 0) - rent));
 }
 
 export async function initializeAndDeposit(ctx: VaultCtx, dailyLimit: number, perTxLimit: number, depositLamports: number): Promise<string> {
-  if (USE_MOCKS) {
+  if (isMock(ctx)) {
     mockSaveVault({
-      owner: ctx.owner.toBase58(),
-      dailyLimit,
-      perTxLimit,
-      spentToday: 0,
-      lastResetTs: Math.floor(Date.now() / 1000),
-      isPaused: false,
-      treasuryLamports: depositLamports,
+      owner: ctx.owner.toBase58(), dailyLimit, perTxLimit, spentToday: 0,
+      lastResetTs: Math.floor(Date.now() / 1000), isPaused: false, treasuryLamports: depositLamports,
     });
     return "KasaDemoInit";
   }
-  return notReady();
+  const owner = new PublicKey(ctx.owner.toBase58());
+  const { program, state, treasury } = pdas(owner);
+  const ixs = [ix(program, [[owner, true, true], [state, false, true], [SystemProgram.programId, false, false]],
+    ixData(DISC.initialize_vault, [BigInt(dailyLimit), BigInt(perTxLimit)]))];
+  if (depositLamports > 0) {
+    ixs.push(ix(program, [[owner, true, true], [state, false, false], [treasury, false, true], [SystemProgram.programId, false, false]],
+      ixData(DISC.deposit, [BigInt(depositLamports)])));
+  }
+  return sendIxs(ctx, ixs);
 }
 
 export async function updatePolicy(ctx: VaultCtx, dailyLimit: number, perTxLimit: number, isPaused: boolean): Promise<string> {
-  if (USE_MOCKS) {
+  if (isMock(ctx)) {
     const v = await mockFetchVault(ctx.owner.toBase58());
     if (!v) throw new Error("No vault");
     mockSaveVault({ ...v, dailyLimit, perTxLimit, isPaused });
     return "KasaDemoUpdate";
   }
-  return notReady();
+  const owner = new PublicKey(ctx.owner.toBase58());
+  const { program, state } = pdas(owner);
+  return sendIxs(ctx, [ix(program, [[owner, true, false], [state, false, true]],
+    ixData(DISC.update_policy, [BigInt(dailyLimit), BigInt(perTxLimit)], [isPaused]))]);
 }
 
-/** Approve & Sign: prepare-tx -> wallet signs -> confirm. Returns signature. */
-export async function executeTransfer(ctx: VaultCtx, _recipientPubkey: string, amountSol: number): Promise<string> {
-  if (USE_MOCKS) return mockExecute(ctx.owner.toBase58(), amountSol);
-  return notReady();
+/** Approve & Sign: Stephen's prepare-tx re-checks policy and returns an unsigned v0 tx; wallet signs; we confirm. */
+export async function executeTransfer(ctx: VaultCtx, recipientPubkey: string, amountSol: number, targetUrlOrToken?: string): Promise<string> {
+  if (isMock(ctx)) return mockExecute(ctx.owner.toBase58(), amountSol);
+  const res = await prepareTx({ ownerPubkey: ctx.owner.toBase58(), recipientPubkey, amountSol, targetUrlOrToken });
+  const tx = VersionedTransaction.deserialize(Uint8Array.from(atob(res.serializedTx), (c) => c.charCodeAt(0)));
+  return signSendConfirm(ctx, tx, res.blockhash, res.lastValidBlockHeight);
 }

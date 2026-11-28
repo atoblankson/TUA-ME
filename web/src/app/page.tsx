@@ -12,6 +12,7 @@ import Card, { btnCls } from "@/components/Card";
 import { useDemoWallet } from "@/components/Providers";
 import { useVault } from "@/hooks/useVault";
 import { simulateAndCheck } from "@/client/api";
+import { isMock } from "@/client/vault";
 import type { SimulateRequest, SimulateResult } from "@/types/kasapay";
 
 export default function Home() {
@@ -30,7 +31,7 @@ export default function Home() {
     if (!ownerAddr) return;
     setChecking(true); setCheckError(null);
     try {
-      const res = await simulateAndCheck({ ...args, ownerPubkey: ownerAddr });
+      const res = { ...(await simulateAndCheck({ ...args, ownerPubkey: ownerAddr }, isMock(ctx ?? {}))), targetUrlOrToken: args.targetUrlOrToken };
       setResult(res);
       setResultKey((k) => k + 1);
       if (!res.allowed) {
@@ -125,7 +126,7 @@ export default function Home() {
             ) : (
               <VaultSetupCard ctx={ctx} onDone={refresh} />
             )}
-            <ContactsList />
+            <ContactsList mock={isMock(ctx ?? {})} />
           </div>
           <div className="space-y-6">
             <VoiceCopilotPanel ownerPubkey={ctx.owner.toBase58()} onCheck={runCheck} lastResult={result} />

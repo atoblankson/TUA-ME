@@ -9,17 +9,36 @@ type ToolArgs = Omit<SimulateRequest, "ownerPubkey">;
 
 const DEMO_PROMPTS: { label: string; command: string; tone: string }[] = [
   { label: "Scene 1: Safe Pay", command: "Send 0.1 SOL to Kwame", tone: "border-emerald-500/40 bg-emerald-500/10 text-emerald-300 hover:bg-emerald-500/20" },
-  { label: "Scene 2: Over-Limit Block", command: "Send 5 SOL to 7xK9drain9mP", tone: "border-red-500/40 bg-red-500/10 text-red-300 hover:bg-red-500/20" },
-  { label: "Scene 3: Scam dApp Flag", command: "Send 0.2 SOL to fake-airdrop-solana.xyz", tone: "border-amber-500/40 bg-amber-500/10 text-amber-300 hover:bg-amber-500/20" },
+  { label: "Scene 2: Over-Limit Block", command: "Send 5 SOL to 6Fu1yR6g2mAo5PiKxN77hvWmMYkBR3Y4oEz2Y3YBnhZ5", tone: "border-red-500/40 bg-red-500/10 text-red-300 hover:bg-red-500/20" },
+  { label: "Scene 3: Scam dApp Flag", command: "Send 0.2 SOL to Kwame via fake-airdrop-solana.xyz", tone: "border-amber-500/40 bg-amber-500/10 text-amber-300 hover:bg-amber-500/20" },
 ];
+
+// Prefer the most natural-sounding installed English voice; browser defaults are the robotic ones.
+const VOICE_RANK = [/natural/i, /premium/i, /enhanced/i, /siri/i, /google uk english female/i, /google us english/i, /samantha|ava|zoe|allison|karen|daniel|serena/i];
+export function pickVoice(voices: SpeechSynthesisVoice[]): SpeechSynthesisVoice | undefined {
+  const en = voices.filter((v) => v.lang.toLowerCase().startsWith("en"));
+  for (const re of VOICE_RANK) {
+    const hit = en.find((v) => re.test(v.name));
+    if (hit) return hit;
+  }
+  return en.find((v) => !v.localService) ?? en[0];
+}
 
 function speakOutLoud(text: string) {
   if (typeof window === "undefined" || !("speechSynthesis" in window)) return;
-  window.speechSynthesis.cancel();
-  const utter = new SpeechSynthesisUtterance(text);
-  utter.rate = 1.02;
-  utter.pitch = 1.0;
-  window.speechSynthesis.speak(utter);
+  const synth = window.speechSynthesis;
+  synth.cancel();
+  const say = () => {
+    const utter = new SpeechSynthesisUtterance(text);
+    const voice = pickVoice(synth.getVoices());
+    if (voice) { utter.voice = voice; utter.lang = voice.lang; }
+    utter.rate = 0.95; // a touch slower reads as calmer and more human
+    utter.pitch = 1.0;
+    synth.speak(utter);
+  };
+  // Chrome loads voices async; the first call can see an empty list.
+  if (synth.getVoices().length) say();
+  else synth.addEventListener("voiceschanged", say, { once: true });
 }
 
 /**
@@ -70,18 +89,19 @@ export default function VoiceCopilotPanel({
   }, [lastResult, status, muted]);
 
   function runCommand(command: string) {
-    const m = command.match(/send\s+([\d.]+)\s*sol\s+to\s+(.+)/i);
+    const m = command.match(/send\s+([\d.]+)\s*sol\s+to\s+(.+?)(?:\s+(?:via|on|at)\s+(\S+?))?[.!?]*\s*$/i);
     if (!m) {
       setError('Try: "Send 0.1 SOL to Kwame"');
       return;
     }
     setError(null);
     setLines((p) => [...p, { role: "user", text: command, final: true }]);
-    onCheck({ amountSol: Number(m[1]), recipientInput: m[2].trim() });
+    onCheck({ amountSol: Number(m[1]), recipientInput: m[2].trim(), ...(m[3] ? { targetUrlOrToken: m[3] } : {}) });
   }
 
   async function start() {
     setError(null);
+    if (VAPI_PUBLIC_KEY && VAPI_ASSISTANT_ID) return startVapi();
     // Browser SpeechRecognition fallback for zero-key voice demo
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const SR = (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition;
@@ -105,6 +125,44 @@ export default function VoiceCopilotPanel({
     };
     rec.onend = () => setStatus("idle");
     rec.start();
+  }
+
+  async function startVapi() {
+    setStatus("connecting");
+    if (!vapiRef.current) {
+      const { default: Vapi } = await import("@vapi-ai/web");
+      const v = new Vapi(VAPI_PUBLIC_KEY);
+      v.on("call-start", () => setStatus("live"));
+      v.on("call-end", () => { setStatus("idle"); setVolume(0); setSpeaking(false); });
+      v.on("speech-start", () => setSpeaking(true));
+      v.on("speech-end", () => setSpeaking(false));
+      v.on("volume-level", (l: number) => setVolume(l));
+      v.on("error", (e: unknown) => { setError(String((e as Error)?.message ?? JSON.stringify(e))); setStatus("idle"); });
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      v.on("message", (m: any) => {
+        if (m.type === "transcript") {
+          setLines((prev) => {
+            const last = prev[prev.length - 1];
+            const line = { role: m.role, text: m.transcript, final: m.transcriptType === "final" };
+            return last && !last.final && last.role === m.role ? [...prev.slice(0, -1), line] : [...prev, line];
+          });
+        }
+        if (m.type === "tool-calls") {
+          for (const call of m.toolCallList ?? []) {
+            if (call.function?.name !== "simulate_and_check_risk") continue;
+            const a = call.function.arguments;
+            const args = typeof a === "string" ? JSON.parse(a) : a;
+            onCheckRef.current({ ...args, amountSol: Number(args.amountSol) });
+          }
+        }
+      });
+      vapiRef.current = v;
+    }
+    try {
+      await vapiRef.current.start(VAPI_ASSISTANT_ID, { variableValues: { ownerPubkey } });
+    } catch (e) {
+      setError(String((e as Error)?.message ?? e)); setStatus("idle");
+    }
   }
 
   function stop() { vapiRef.current?.stop(); setStatus("idle"); }
@@ -132,7 +190,7 @@ export default function VoiceCopilotPanel({
               {live ? "Listening…" : speaking ? "KasaPay is speaking…" : status === "connecting" ? "Connecting…" : "Talk to KasaPay"}
             </div>
             <div className="text-xs text-zinc-400">
-              {VAPI_PUBLIC_KEY ? "Vapi Voice AI active" : "Browser Voice + TTS active"} · Say “Send 0.1 SOL to Kwame”
+              {VAPI_PUBLIC_KEY && VAPI_ASSISTANT_ID ? "Vapi Voice AI active" : "Browser Voice + TTS active"} · Say “Send 0.1 SOL to Kwame”
             </div>
           </div>
         </div>

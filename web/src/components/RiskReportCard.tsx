@@ -24,7 +24,7 @@ export default function RiskReportCard({
   async function approve() {
     setBusy(true); setError(null);
     try {
-      const s = await executeTransfer(ctx, result.resolvedRecipient!, result.amountSol);
+      const s = await executeTransfer(ctx, result.resolvedRecipient!, result.amountSol, result.targetUrlOrToken);
       setSig(s);
       onExecuted(s, result);
     } catch (e) { setError(programErrorMessage(e)); }

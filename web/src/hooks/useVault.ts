@@ -20,7 +20,7 @@ export function useVault() {
     const effectiveWallet: WalletContextState = wallet.publicKey
       ? wallet
       : { ...wallet, publicKey: owner, connected: true };
-    return { connection, wallet: effectiveWallet, owner };
+    return { connection, wallet: effectiveWallet, owner, demo: !wallet.publicKey };
   }, [connection, wallet, owner]);
 
   const refresh = useCallback(async () => {

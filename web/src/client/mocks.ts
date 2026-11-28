@@ -34,18 +34,18 @@ export async function mockSimulate(req: SimulateRequest): Promise<SimulateResult
   const amount = toLamports(req.amountSol);
   const reasons = vault ? checkTransfer(vault, amount, now()) : ["No vault set up yet"];
 
+  const probe = (lower + " " + (req.targetUrlOrToken ?? "")).toLowerCase();
   const looksLikeScam =
-    lower.includes("fake") || lower.includes("airdrop") || lower.includes("drain") || lower.includes("claim") || lower.includes(".xyz");
+    probe.includes("fake") || probe.includes("airdrop") || probe.includes("drain") || probe.includes("claim") || probe.includes(".xyz");
 
   let firecrawlNotes = "No scam indicators found.";
-  if (!contact) {
-    if (looksLikeScam) {
-      firecrawlNotes = "Firecrawl alert: Phishing / unverified airdrop pattern detected.";
-      reasons.push("Flagged by Firecrawl risk engine");
-    } else {
-      firecrawlNotes = "Unknown recipient — no verified reputation data.";
-      reasons.push("Recipient is not in your trusted contacts");
-    }
+  if (looksLikeScam) {
+    // Flag scam targets even when paying a saved contact (Scene 3: "...to Kwame via fake-airdrop...").
+    firecrawlNotes = "Firecrawl alert: Phishing / unverified airdrop pattern detected.";
+    reasons.push("Flagged by Firecrawl risk engine");
+  } else if (!contact) {
+    firecrawlNotes = "Unknown recipient — no verified reputation data.";
+    reasons.push("Recipient is not in your trusted contacts");
   }
 
   const allowed = reasons.length === 0;

@@ -1,0 +1,16 @@
+{
+  "type": "function",
+  "function": {
+    "name": "simulate_and_check_risk",
+    "description": "Check a proposed KasaPay SOL payment before asking the user to approve it.",
+    "parameters": {
+      "type": "object",
+      "required": ["recipientInput", "amountSol"],
+      "properties": {
+        "recipientInput": { "type": "string" },
+        "amountSol": { "type": "string", "description": "Positive SOL amount as a decimal string." },
+        "targetUrlOrToken": { "type": "string" }
+      }
+    }
+  }
+}

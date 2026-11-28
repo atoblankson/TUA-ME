@@ -21,6 +21,8 @@ export interface WalletContextState {
   connecting: boolean;
   connect: () => Promise<void>;
   disconnect: () => Promise<void>;
+  /** Injected Phantom/Solflare signer; undefined for the demo wallet. */
+  signTransaction?: <T>(tx: T) => Promise<T>;
 }
 
 export interface SimpleConnection {
@@ -84,8 +86,15 @@ export function WalletProvider({ children }: { children: React.ReactNode }) {
     setPublicKey(null);
   }, []);
 
+  const signTransaction = useCallback(async <T,>(tx: T): Promise<T> => {
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const provider = (window as any).solana || (window as any).solflare;
+    if (!provider?.signTransaction) throw new Error("Wallet cannot sign transactions.");
+    return provider.signTransaction(tx);
+  }, []);
+
   return (
-    <WalletContext.Provider value={{ publicKey, connected: !!publicKey, connecting, connect, disconnect }}>
+    <WalletContext.Provider value={{ publicKey, connected: !!publicKey, connecting, connect, disconnect, signTransaction: publicKey ? signTransaction : undefined }}>
       {children}
     </WalletContext.Provider>
   );
