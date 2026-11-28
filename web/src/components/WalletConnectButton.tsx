@@ -1,11 +1,13 @@
 "use client";
 import { useEffect, useState } from "react";
 import { useConnection, useWallet } from "@/client/wallet";
-import { toSol, USE_MOCKS } from "@/client/config";
+import { shortAddr, toSol, USE_MOCKS } from "@/client/config";
 import { DEMO_WALLET_PUBKEY, useDemoWallet } from "@/components/Providers";
-import { mockClearVault } from "@/client/mocks";
+import { mockClearVault, mockWalletLamports } from "@/client/mocks";
+import type { VaultView } from "@/types/kasapay";
 
-export default function WalletConnectButton({ onResetDemo }: { onResetDemo?: () => void }) {
+/** `vault` is passed only so balances refresh after deposits/payments. */
+export default function WalletConnectButton({ onResetDemo, vault }: { onResetDemo?: () => void; vault?: VaultView | null }) {
   const { connection } = useConnection();
   const { publicKey, connect, disconnect, connecting } = useWallet();
   const { demoActive, setDemoActive } = useDemoWallet();
@@ -15,8 +17,8 @@ export default function WalletConnectButton({ onResetDemo }: { onResetDemo?: () 
   useEffect(() => {
     if (!publicKey) return;
     connection.getBalance(publicKey).then((b) => setBalance(toSol(b))).catch(() => setBalance(null));
-  }, [connection, publicKey]);
-  const shownBalance = publicKey ? balance : demoActive ? 5.0 : null;
+  }, [connection, publicKey, vault]);
+  const shownBalance = publicKey ? balance : demoActive ? toSol(mockWalletLamports(DEMO_WALLET_PUBKEY.toBase58())) : null;
 
   function resetDemo() {
     mockClearVault(DEMO_WALLET_PUBKEY.toBase58());
@@ -40,7 +42,7 @@ export default function WalletConnectButton({ onResetDemo }: { onResetDemo?: () 
         {shownBalance !== null && <span className="tabular-nums text-ink">{shownBalance.toFixed(3)} SOL</span>}
         {publicKey ? (
           <button onClick={disconnect} className={ghost} title="Disconnect wallet">
-            {publicKey.toBase58().slice(0, 4)}…{publicKey.toBase58().slice(-4)} · Disconnect
+            {shortAddr(publicKey.toBase58())} · Disconnect
           </button>
         ) : demoActive ? (
           <>

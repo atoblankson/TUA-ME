@@ -23,6 +23,18 @@ export function mockSaveVault(v: VaultView) {
 
 export function mockClearVault(owner: string) {
   localStorage.removeItem(key(owner));
+  localStorage.removeItem(walletKey(owner));
+}
+
+// Demo wallet starts with 5 SOL; only deposits leave it (payments come out of the vault).
+const DEMO_WALLET_LAMPORTS = 5_000_000_000;
+const walletKey = (owner: string) => `kasapay.mockWallet.${owner}`;
+export function mockWalletLamports(owner: string): number {
+  if (typeof localStorage === "undefined") return DEMO_WALLET_LAMPORTS;
+  return Number(localStorage.getItem(walletKey(owner)) ?? DEMO_WALLET_LAMPORTS);
+}
+export function mockDebitWallet(owner: string, lamports: number) {
+  localStorage.setItem(walletKey(owner), String(mockWalletLamports(owner) - lamports));
 }
 
 export async function mockSimulate(req: SimulateRequest): Promise<SimulateResult> {

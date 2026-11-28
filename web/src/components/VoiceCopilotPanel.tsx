@@ -24,10 +24,16 @@ export function pickVoice(voices: SpeechSynthesisVoice[]): SpeechSynthesisVoice 
   return en.find((v) => !v.localService) ?? en[0];
 }
 
+// Held at module scope: Chrome garbage-collects unreferenced utterances and then never fires onend.
+let currentUtterance: SpeechSynthesisUtterance | null = null;
+let speakWatch = 0;
+
 function speakOutLoud(text: string, onSpeaking: (v: boolean) => void, onWord: () => void) {
   if (typeof window === "undefined" || !("speechSynthesis" in window)) return;
   const synth = window.speechSynthesis;
   synth.cancel();
+  window.clearInterval(speakWatch);
+  onSpeaking(false);
   const say = () => {
     const utter = new SpeechSynthesisUtterance(text);
     const voice = pickVoice(synth.getVoices());
@@ -37,7 +43,16 @@ function speakOutLoud(text: string, onSpeaking: (v: boolean) => void, onWord: ()
     utter.onstart = () => onSpeaking(true);
     utter.onend = utter.onerror = () => onSpeaking(false);
     utter.onboundary = onWord; // TTS exposes no audio level; each spoken word is the next best real signal
+    currentUtterance = utter;
     synth.speak(utter);
+    // onend is unreliable after cancel(); the engine's own flag is the source of truth.
+    window.clearInterval(speakWatch);
+    speakWatch = window.setInterval(() => {
+      if (synth.speaking || synth.pending) return;
+      window.clearInterval(speakWatch);
+      if (currentUtterance === utter) currentUtterance = null;
+      onSpeaking(false);
+    }, 250);
   };
   // Chrome loads voices async; the first call can see an empty list.
   if (synth.getVoices().length) say();

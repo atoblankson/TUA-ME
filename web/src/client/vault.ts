@@ -3,7 +3,7 @@ import { Connection, PublicKey, SystemProgram, Transaction, TransactionInstructi
 import type { SimpleConnection, SimplePubkey, WalletContextState } from "@/client/wallet";
 import type { VaultView } from "../types/kasapay";
 import { PROGRAM_ID, RPC_URL, USE_MOCKS } from "./config";
-import { mockExecute, mockFetchVault, mockSaveVault } from "./mocks";
+import { mockDebitWallet, mockExecute, mockFetchVault, mockSaveVault, mockWalletLamports } from "./mocks";
 import { DISC, decodeVaultState, ixData } from "./vaultCodec";
 import { prepareTx } from "./api";
 
@@ -64,6 +64,8 @@ export async function fetchVault(ctx: VaultCtx): Promise<VaultView | null> {
 
 export async function initializeAndDeposit(ctx: VaultCtx, dailyLimit: number, perTxLimit: number, depositLamports: number): Promise<string> {
   if (isMock(ctx)) {
+    if (depositLamports > mockWalletLamports(ctx.owner.toBase58())) throw new Error("Not enough SOL in the demo wallet.");
+    mockDebitWallet(ctx.owner.toBase58(), depositLamports);
     mockSaveVault({
       owner: ctx.owner.toBase58(), dailyLimit, perTxLimit, spentToday: 0,
       lastResetTs: Math.floor(Date.now() / 1000), isPaused: false, treasuryLamports: depositLamports,

@@ -90,7 +90,7 @@ export default function Home() {
     <div className="mx-auto max-w-3xl px-4 pb-16">
       <header className="flex flex-wrap items-center justify-between gap-4 py-5">
         <span className="text-lg font-semibold tracking-tight">KasaPay</span>
-        <WalletConnectButton onResetDemo={handleResetDemo} />
+        <WalletConnectButton onResetDemo={handleResetDemo} vault={vault} />
       </header>
 
       {!ctx ? (

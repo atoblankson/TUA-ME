@@ -3,7 +3,7 @@ import { useState } from "react";
 import Card, { btnCls } from "./Card";
 import type { SimulateResult } from "@/types/kasapay";
 import { executeTransfer, type VaultCtx } from "@/client/vault";
-import { explorerTx } from "@/client/config";
+import { displayRecipient, explorerTx, isSavedLabel } from "@/client/config";
 import { programErrorMessage } from "@/client/policy";
 
 export default function RiskReportCard({
@@ -40,7 +40,7 @@ export default function RiskReportCard({
         <span className="text-sm text-muted">Risk: {result.riskLevel.toLowerCase()}</span>
       </div>
       <dl className="mb-4 grid grid-cols-2 gap-y-2 text-sm">
-        <dt className="text-muted">Recipient</dt><dd className="min-w-0 break-all text-right text-ink">{result.recipientLabel}</dd>
+        <dt className="text-muted">Recipient</dt><dd className="min-w-0 text-right text-ink" title={result.resolvedRecipient ?? result.recipientLabel}>{displayRecipient(result.recipientLabel)}{isSavedLabel(result.recipientLabel) && <span className="text-muted"> · saved contact</span>}</dd>
         <dt className="text-muted">Amount</dt><dd className="text-right tabular-nums text-ink">{result.amountSol} SOL</dd>
         <dt className="text-muted">Left today after this</dt><dd className="text-right tabular-nums text-ink">{result.remainingDailySol.toFixed(3)} SOL</dd>
         <dt className="text-muted">Simulation</dt><dd className="text-right text-ink">{result.simulationSuccess ? "Passed" : "Failed"}</dd>

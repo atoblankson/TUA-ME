@@ -1,6 +1,7 @@
 "use client";
 import { useEffect, useState } from "react";
 import Card from "./Card";
+import { shortAddr } from "@/client/config";
 import type { Contact } from "@/types/kasapay";
 import { getContacts } from "@/client/api";
 
@@ -16,7 +17,7 @@ export default function ContactsList({ mock }: { mock: boolean }) {
         {contacts.map((c) => (
           <li key={c.pubkey} className="flex items-center justify-between py-2.5 text-sm">
             <span className="font-medium text-ink">{c.name}</span>
-            <code className="text-xs text-muted" title={c.pubkey}>{c.pubkey.slice(0, 4)}…{c.pubkey.slice(-4)}</code>
+            <code className="text-xs text-muted" title={c.pubkey}>{shortAddr(c.pubkey)}</code>
           </li>
         ))}
       </ul>
