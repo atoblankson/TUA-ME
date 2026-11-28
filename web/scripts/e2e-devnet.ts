@@ -34,13 +34,19 @@ if ((await conn.getBalance(owner)) < 1.2 * LAMPORTS_PER_SOL) {
   await conn.confirmTransaction(await conn.requestAirdrop(owner, 1.5 * LAMPORTS_PER_SOL), "confirmed");
 }
 
-step("initialize_vault (daily 1, per-tx 0.5) + deposit 1 SOL");
-await send(
-  ix([[owner, true, true], [state, false, true], [SystemProgram.programId, false, false]], ixData(DISC.initialize_vault, [1_000_000_000n, 500_000_000n])),
-  ix([[owner, true, true], [state, false, false], [treasury, false, true], [SystemProgram.programId, false, false]], ixData(DISC.deposit, [1_000_000_000n])),
-);
+if (await conn.getAccountInfo(state)) {
+  step("vault exists — reset policy to daily 1 / per-tx 0.5, unpaused");
+  await send(ix([[owner, true, false], [state, false, true]], ixData(DISC.update_policy, [1_000_000_000n, 500_000_000n], [false])));
+} else {
+  step("initialize_vault (daily 1, per-tx 0.5) + deposit 1 SOL");
+  await send(
+    ix([[owner, true, true], [state, false, true], [SystemProgram.programId, false, false]], ixData(DISC.initialize_vault, [1_000_000_000n, 500_000_000n])),
+    ix([[owner, true, true], [state, false, false], [treasury, false, true], [SystemProgram.programId, false, false]], ixData(DISC.deposit, [1_000_000_000n])),
+  );
+}
 let v = await vault();
-assert.equal(v.dailyLimit, 1e9); assert.equal(v.perTxLimit, 5e8); assert.equal(v.spentToday, 0);
+assert.equal(v.dailyLimit, 1e9); assert.equal(v.perTxLimit, 5e8); assert.equal(v.isPaused, false);
+const spentBefore = v.spentToday;
 
 step("contacts API lists Kwame");
 const contacts = (await (await fetch(BASE + "/api/contacts")).json()).contacts;
@@ -60,7 +66,7 @@ tx.sign([kp]);
 const sig = await conn.sendRawTransaction(tx.serialize());
 await conn.confirmTransaction({ signature: sig, blockhash: prep.body.blockhash, lastValidBlockHeight: prep.body.lastValidBlockHeight }, "confirmed");
 v = await vault();
-assert.equal(v.spentToday, 1e8);
+assert.equal(v.spentToday, spentBefore + 1e8);
 console.log("  explorer: https://explorer.solana.com/tx/" + sig + "?cluster=devnet");
 
 step("Scene 2: simulate 5 SOL to unknown address → blocked");
