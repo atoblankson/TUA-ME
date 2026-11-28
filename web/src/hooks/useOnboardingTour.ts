@@ -173,6 +173,7 @@ export function useOnboardingTour(activeStage: TourStage | null) {
       });
 
       driverRef.current = instance;
+      markTourSeen(stage);
       instance.drive();
     },
     [destroyTour],
@@ -186,6 +187,7 @@ export function useOnboardingTour(activeStage: TourStage | null) {
     if (hasSeenTour(activeStage)) return;
 
     const timer = window.setTimeout(() => {
+      if (hasSeenTour(activeStage)) return;
       startTour(activeStage);
     }, 350);
 
