@@ -14,33 +14,31 @@ export interface AuditEntry {
 
 export default function AuditLogCard({ entries }: { entries: AuditEntry[] }) {
   return (
-    <Card title="Security & Transaction Audit Log">
+    <Card title="Activity">
       {entries.length === 0 ? (
-        <p className="text-sm text-zinc-500">
-          No activity yet. Run a voice command to see pre-flight checks, blocks, and on-chain executions.
+        <p className="text-sm text-muted">
+          Nothing yet. Payments you send or that get blocked will show here.
         </p>
       ) : (
-        <ul className="space-y-2.5">
+        <ul className="divide-y divide-line">
           {entries.map((e) => {
             const ok = e.status === "CONFIRMED";
             return (
-              <li key={e.id} className="rounded-lg border border-zinc-800 bg-zinc-950 p-3 text-sm">
+              <li key={e.id} className="py-3 text-sm first:pt-0 last:pb-0">
                 <div className="flex items-center justify-between gap-2">
                   <div className="flex items-center gap-2">
-                    <span className={`rounded-full px-2 py-0.5 text-[11px] font-semibold ${ok ? "bg-emerald-500/15 text-emerald-300" : "bg-red-500/15 text-red-300"}`}>
-                      {ok ? "✓ CONFIRMED" : "✕ BLOCKED"}
-                    </span>
-                    <span className="font-medium text-zinc-100">{e.amountSol} SOL → {e.recipientLabel}</span>
+                    <span className={`text-xs font-medium ${ok ? "text-emerald-700" : "text-red-700"}`}>{ok ? "Sent" : "Blocked"}</span>
+                    <span className="font-medium text-ink">{e.amountSol} SOL → {e.recipientLabel}</span>
                   </div>
-                  <span className="text-xs text-zinc-500 tabular-nums">{e.ts}</span>
+                  <span className="text-xs text-muted tabular-nums">{e.ts}</span>
                 </div>
-                <p className="mt-1.5 text-xs text-zinc-400">{e.detail}</p>
+                <p className="mt-1.5 text-xs text-muted">{e.detail}</p>
                 {e.sig && (
                   <div className="mt-1.5 flex items-center justify-between text-xs">
-                    <code className="text-zinc-500">sig: {e.sig}</code>
+                    <code className="truncate text-muted" title={e.sig}>{e.sig.slice(0, 8)}…{e.sig.slice(-8)}</code>
                     {!e.sig.startsWith("KasaDemo") && (
-                      <a href={explorerTx(e.sig)} target="_blank" rel="noreferrer" className="text-violet-400 underline">
-                        Explorer ↗
+                      <a href={explorerTx(e.sig)} target="_blank" rel="noreferrer" className="text-accent underline">
+                        View on Explorer
                       </a>
                     )}
                   </div>

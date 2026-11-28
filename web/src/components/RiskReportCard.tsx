@@ -32,41 +32,39 @@ export default function RiskReportCard({
   }
 
   return (
-    <Card className={ok ? "border-emerald-600/60" : "border-red-600/60"}>
+    <Card className={ok ? "border-emerald-200" : "border-red-200"}>
       <div className="mb-4 flex items-center justify-between">
-        <h2 className={`text-lg font-semibold ${ok ? "text-emerald-400" : "text-red-400"}`}>
-          {ok ? "✓ Safe to sign" : "✕ Blocked by Policy Vault"}
+        <h2 className={`text-lg font-semibold ${ok ? "text-emerald-700" : "text-red-700"}`}>
+          {ok ? "Ready to send" : "This payment was blocked"}
         </h2>
-        <span className={`rounded-full px-3 py-1 text-xs font-medium ${ok ? "bg-emerald-500/15 text-emerald-300" : "bg-red-500/15 text-red-300"}`}>
-          Risk: {result.riskLevel}
-        </span>
+        <span className="text-sm text-muted">Risk: {result.riskLevel.toLowerCase()}</span>
       </div>
       <dl className="mb-4 grid grid-cols-2 gap-y-2 text-sm">
-        <dt className="text-zinc-500">Recipient</dt><dd className="text-right text-zinc-100">{result.recipientLabel}</dd>
-        <dt className="text-zinc-500">Amount</dt><dd className="text-right tabular-nums text-zinc-100">{result.amountSol} SOL</dd>
-        <dt className="text-zinc-500">Left today after</dt><dd className="text-right tabular-nums text-zinc-100">{result.remainingDailySol.toFixed(3)} SOL</dd>
-        <dt className="text-zinc-500">Simulation</dt><dd className="text-right text-zinc-100">{result.simulationSuccess ? "Passed" : "Failed"}</dd>
-        <dt className="text-zinc-500">Firecrawl</dt><dd className="text-right text-zinc-100">{result.firecrawlNotes}</dd>
+        <dt className="text-muted">Recipient</dt><dd className="text-right text-ink">{result.recipientLabel}</dd>
+        <dt className="text-muted">Amount</dt><dd className="text-right tabular-nums text-ink">{result.amountSol} SOL</dd>
+        <dt className="text-muted">Left today after this</dt><dd className="text-right tabular-nums text-ink">{result.remainingDailySol.toFixed(3)} SOL</dd>
+        <dt className="text-muted">Simulation</dt><dd className="text-right text-ink">{result.simulationSuccess ? "Passed" : "Failed"}</dd>
+        <dt className="text-muted">Site check</dt><dd className="text-right text-ink">{result.firecrawlNotes}</dd>
       </dl>
       {!ok && (
-        <ul className="mb-4 list-disc space-y-1 pl-5 text-sm text-red-300">
+        <ul className="mb-4 space-y-1 rounded-lg bg-red-50 p-3 text-sm text-red-800">
           {reasons.map((r) => <li key={r}>{r}</li>)}
         </ul>
       )}
-      {error && <p role="alert" className="mb-3 text-sm text-red-400">{error}</p>}
+      {error && <p role="alert" className="mb-3 text-sm text-red-700">{error}</p>}
       {sig ? (
-        <div className="rounded-lg bg-emerald-600/20 p-3 text-center text-sm text-emerald-300">
+        <div className="rounded-lg bg-emerald-50 p-3 text-center text-sm text-emerald-700">
           {sig.startsWith("KasaDemo") ? (
-            <span>Confirmed in Demo Vault · <code className="text-emerald-200">{sig}</code></span>
+            <span>Sent from the demo vault · <code className="text-emerald-700">{sig}</code></span>
           ) : (
             <a className="underline" href={explorerTx(sig)} target="_blank" rel="noreferrer">
-              Confirmed — view on Solana Explorer ↗
+              Sent. View on Solana Explorer
             </a>
           )}
         </div>
       ) : (
         <button className={`${btnCls} w-full`} disabled={!ok || busy} onClick={approve}>
-          {busy ? "Signing & executing…" : ok ? "Approve & Sign" : "Signing disabled"}
+          {busy ? "Waiting for your wallet…" : ok ? "Approve and send" : "Can’t send this payment"}
         </button>
       )}
     </Card>

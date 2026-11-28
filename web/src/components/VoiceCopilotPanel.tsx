@@ -7,10 +7,10 @@ import { VAPI_ASSISTANT_ID, VAPI_PUBLIC_KEY } from "@/client/config";
 type Line = { role: string; text: string; final: boolean };
 type ToolArgs = Omit<SimulateRequest, "ownerPubkey">;
 
-const DEMO_PROMPTS: { label: string; command: string; tone: string }[] = [
-  { label: "Scene 1: Safe Pay", command: "Send 0.1 SOL to Kwame", tone: "border-emerald-500/40 bg-emerald-500/10 text-emerald-300 hover:bg-emerald-500/20" },
-  { label: "Scene 2: Over-Limit Block", command: "Send 5 SOL to 6Fu1yR6g2mAo5PiKxN77hvWmMYkBR3Y4oEz2Y3YBnhZ5", tone: "border-red-500/40 bg-red-500/10 text-red-300 hover:bg-red-500/20" },
-  { label: "Scene 3: Scam dApp Flag", command: "Send 0.2 SOL to Kwame via fake-airdrop-solana.xyz", tone: "border-amber-500/40 bg-amber-500/10 text-amber-300 hover:bg-amber-500/20" },
+const DEMO_PROMPTS = [
+  { label: "Pay a contact", command: "Send 0.1 SOL to Kwame" },
+  { label: "Over your limit", command: "Send 5 SOL to 6Fu1yR6g2mAo5PiKxN77hvWmMYkBR3Y4oEz2Y3YBnhZ5" },
+  { label: "Suspicious site", command: "Send 0.2 SOL to Kwame via fake-airdrop-solana.xyz" },
 ];
 
 // Prefer the most natural-sounding installed English voice; browser defaults are the robotic ones.
@@ -106,7 +106,7 @@ export default function VoiceCopilotPanel({
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const SR = (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition;
     if (!SR) {
-      setError("Browser SpeechRecognition unavailable. Use the quick demo buttons or text box below.");
+      setError("Browser SpeechRecognition unavailable. You can type the payment instead.");
       return;
     }
     const rec = new SR();
@@ -120,7 +120,7 @@ export default function VoiceCopilotPanel({
       setStatus("idle");
     };
     rec.onerror = () => {
-      setError("Mic permission denied or no speech detected. Use the quick demo buttons below.");
+      setError("Mic permission denied or no speech detected. You can type the payment instead.");
       setStatus("idle");
     };
     rec.onend = () => setStatus("idle");
@@ -175,23 +175,26 @@ export default function VoiceCopilotPanel({
 
   const live = status === "live";
   return (
-    <Card title="Voice Copilot">
-      <div className="mb-4 flex items-center justify-between gap-4">
+    <Card>
+      <div className="mb-5 flex items-center justify-between gap-4">
         <div className="flex items-center gap-4">
           <button
             onClick={live ? stop : start}
             disabled={status === "connecting"}
-            aria-label={live ? "Stop talking to KasaPay" : "Talk to KasaPay"}
-            className={`relative flex h-14 w-14 shrink-0 items-center justify-center rounded-full text-2xl transition ${live ? "bg-red-600 animate-pulse" : "bg-violet-600 hover:bg-violet-500"} disabled:opacity-50`}
-            style={live ? { boxShadow: `0 0 0 ${4 + volume * 24}px rgba(139,92,246,0.35)` } : undefined}
-          >🎙</button>
+            aria-label={live ? "Stop listening" : "Start speaking"}
+            className={`flex h-12 w-12 shrink-0 items-center justify-center rounded-full text-white transition-colors disabled:opacity-50 ${live ? "bg-red-600 hover:bg-red-700" : "bg-accent hover:bg-accent-hover"}`}
+          >
+            {live ? (
+              <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><rect x="3" y="3" width="10" height="10" rx="1.5" fill="currentColor" /></svg>
+            ) : (
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3" /><path d="M5 11a7 7 0 0 0 14 0M12 18v3" /></svg>
+            )}
+          </button>
           <div>
-            <div className="font-semibold text-zinc-100">
-              {live ? "Listening…" : speaking ? "KasaPay is speaking…" : status === "connecting" ? "Connecting…" : "Talk to KasaPay"}
-            </div>
-            <div className="text-xs text-zinc-400">
-              {VAPI_PUBLIC_KEY && VAPI_ASSISTANT_ID ? "Vapi Voice AI active" : "Browser Voice + TTS active"} · Say “Send 0.1 SOL to Kwame”
-            </div>
+            <h2 className="font-semibold text-ink">
+              {live ? `Listening${volume > 0.05 ? "…" : ""}` : speaking ? "KasaPay is replying" : status === "connecting" ? "Connecting…" : "Who do you want to pay?"}
+            </h2>
+            <p className="text-sm text-muted">Tap the mic and say something like “Send 0.1 SOL to Kwame”.</p>
           </div>
         </div>
         <button
@@ -200,42 +203,39 @@ export default function VoiceCopilotPanel({
             setMuted((m) => !m);
             if (!muted && typeof window !== "undefined" && "speechSynthesis" in window) window.speechSynthesis.cancel();
           }}
-          className="rounded-lg border border-zinc-800 bg-zinc-950 px-2.5 py-1.5 text-xs text-zinc-400 hover:text-zinc-200"
+          aria-pressed={muted}
+          className="shrink-0 text-sm text-muted underline-offset-4 hover:text-ink hover:underline"
         >
-          {muted ? "🔇 Muted" : "🔊 Voice On"}
+          {muted ? "Unmute replies" : "Mute replies"}
         </button>
       </div>
 
-      <div className="mb-3 flex flex-wrap gap-2">
-        {DEMO_PROMPTS.map((p) => (
-          <button
-            key={p.label}
-            type="button"
-            onClick={() => runCommand(p.command)}
-            className={`rounded-full border px-3 py-1 text-xs font-medium transition ${p.tone}`}
-          >
-            {p.label}
-          </button>
-        ))}
-      </div>
-
-      <div className="mb-3 h-40 space-y-1.5 overflow-y-auto rounded-lg bg-zinc-950 p-3 text-sm border border-zinc-800/70" aria-live="polite">
-        {lines.length === 0 && <p className="text-zinc-600">Tap a demo scenario above or speak/type a command…</p>}
+      <div className="mb-3 h-40 space-y-1.5 overflow-y-auto rounded-lg bg-canvas p-3 text-sm border border-line" aria-live="polite">
+        {lines.length === 0 && <p className="text-muted">Your conversation will show here.</p>}
         {lines.map((l, i) => (
           <p key={i} className={l.final ? "" : "opacity-60"}>
-            <span className={l.role === "user" ? "font-medium text-violet-400" : "font-medium text-emerald-400"}>
+            <span className={"font-medium text-ink"}>
               {l.role === "user" ? "You" : "KasaPay"}:{" "}
             </span>
-            <span className="text-zinc-200">{l.text}</span>
+            <span className="text-ink">{l.text}</span>
           </p>
         ))}
       </div>
 
       <form onSubmit={submitTyped} className="flex gap-2">
-        <input className={inputCls} placeholder="Or type: Send 0.1 SOL to Kwame" value={typed} onChange={(e) => setTyped(e.target.value)} />
+        <label htmlFor="typed-cmd" className="sr-only">Type a payment</label>
+        <input id="typed-cmd" className={`${inputCls} mt-0`} placeholder="Or type it: Send 0.1 SOL to Kwame" value={typed} onChange={(e) => setTyped(e.target.value)} />
         <button className={btnCls}>Check</button>
       </form>
-      {error && <p role="alert" className="mt-2 text-sm text-amber-400">{error}</p>}
+      <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1 text-sm">
+        <span className="text-muted">Try an example:</span>
+        {DEMO_PROMPTS.map((p) => (
+          <button key={p.label} type="button" onClick={() => runCommand(p.command)} className="text-accent underline-offset-4 hover:underline">
+            {p.label}
+          </button>
+        ))}
+      </div>
+      {error && <p role="alert" className="mt-2 text-sm text-amber-700">{error}</p>}
     </Card>
   );
 }

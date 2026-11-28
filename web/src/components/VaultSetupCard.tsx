@@ -28,21 +28,21 @@ export default function VaultSetupCard({ ctx, onDone }: { ctx: VaultCtx; onDone:
   }
 
   return (
-    <Card title="Create your Policy Vault">
-      <p className="mb-4 text-sm text-zinc-400">Your limits live on-chain. Even if the AI is tricked, the program blocks anything above them.</p>
+    <Card title="Set your spending limits">
+      <p className="mb-4 text-sm text-muted">These limits are stored on Solana. Anything above them is refused, even if the voice assistant is tricked.</p>
       <form onSubmit={submit} className="space-y-3">
-        <label className="block text-sm text-zinc-300">Daily limit (SOL)
+        <label className="block text-sm text-ink">Daily limit (SOL)
           <input className={inputCls} type="number" step="0.01" min="0" value={daily} onChange={(e) => setDaily(e.target.value)} />
         </label>
-        <label className="block text-sm text-zinc-300">Per-transaction limit (SOL)
+        <label className="block text-sm text-ink">Per-transaction limit (SOL)
           <input className={inputCls} type="number" step="0.01" min="0" value={perTx} onChange={(e) => setPerTx(e.target.value)} />
         </label>
-        <label className="block text-sm text-zinc-300">Initial deposit (SOL)
+        <label className="block text-sm text-ink">Initial deposit (SOL)
           <input className={inputCls} type="number" step="0.01" min="0" value={deposit} onChange={(e) => setDeposit(e.target.value)} />
         </label>
-        {invalid && <p className="text-sm text-amber-400">{invalid}</p>}
-        {error && <p role="alert" className="text-sm text-red-400">{error}</p>}
-        <button className={`${btnCls} w-full`} disabled={busy || !!invalid}>{busy ? "Confirm in wallet…" : "Create vault & deposit"}</button>
+        {invalid && <p className="text-sm text-amber-700">{invalid}</p>}
+        {error && <p role="alert" className="text-sm text-red-700">{error}</p>}
+        <button className={`${btnCls} w-full`} disabled={busy || !!invalid}>{busy ? "Confirm in wallet…" : "Create vault and deposit"}</button>
       </form>
     </Card>
   );

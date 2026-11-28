@@ -25,35 +25,35 @@ export default function PolicyLimitsForm({ ctx, vault, onChange }: { ctx: VaultC
   }
 
   return (
-    <Card title="Policy Vault">
+    <Card title="Spending limits">
       <div className="mb-5 grid grid-cols-2 gap-3 text-sm">
         <Stat label="Vault balance" value={`${toSol(vault.treasuryLamports).toFixed(3)} SOL`} />
-        <Stat label="Status" value={vault.isPaused ? "Paused" : "Active"} tone={vault.isPaused ? "text-red-400" : "text-emerald-400"} />
+        <Stat label="Status" value={vault.isPaused ? "Paused" : "Active"} tone={vault.isPaused ? "text-red-700" : "text-emerald-700"} />
       </div>
 
-      <div className="mb-1 flex justify-between text-sm text-zinc-300">
+      <div className="mb-1 flex justify-between text-sm text-ink">
         <span>Spent today</span>
         <span className="tabular-nums">{toSol(spent)} / {toSol(vault.dailyLimit)} SOL</span>
       </div>
-      <div className="mb-1 h-2 overflow-hidden rounded-full bg-zinc-800" role="progressbar" aria-valuenow={Math.round(pct)} aria-valuemin={0} aria-valuemax={100}>
-        <div className={`h-full ${pct >= 90 ? "bg-red-500" : "bg-violet-500"}`} style={{ width: `${pct}%` }} />
+      <div className="mb-1 h-2 overflow-hidden rounded-full bg-line" role="progressbar" aria-valuenow={Math.round(pct)} aria-valuemin={0} aria-valuemax={100}>
+        <div className={`h-full ${pct >= 90 ? "bg-red-500" : "bg-accent"}`} style={{ width: `${pct}%` }} />
       </div>
-      <p className="mb-5 text-xs text-zinc-500">{toSol(vault.dailyLimit - spent)} SOL left today · per-tx max {toSol(vault.perTxLimit)} SOL</p>
+      <p className="mb-5 text-xs text-muted">{toSol(vault.dailyLimit - spent)} SOL left today · per-tx max {toSol(vault.perTxLimit)} SOL</p>
 
       <div className="grid grid-cols-2 gap-3">
-        <label className="text-sm text-zinc-300">Daily (SOL)
+        <label className="text-sm text-ink">Daily (SOL)
           <input className={inputCls} type="number" step="0.01" min="0" value={daily} onChange={(e) => setDaily(e.target.value)} />
         </label>
-        <label className="text-sm text-zinc-300">Per-tx (SOL)
+        <label className="text-sm text-ink">Per-tx (SOL)
           <input className={inputCls} type="number" step="0.01" min="0" value={perTx} onChange={(e) => setPerTx(e.target.value)} />
         </label>
       </div>
-      {invalid && <p className="mt-2 text-sm text-amber-400">Per-tx limit must be &gt; 0 and ≤ daily limit.</p>}
-      {error && <p role="alert" className="mt-2 text-sm text-red-400">{error}</p>}
+      {invalid && <p className="mt-2 text-sm text-amber-700">Per-tx limit must be &gt; 0 and ≤ daily limit.</p>}
+      {error && <p role="alert" className="mt-2 text-sm text-red-700">{error}</p>}
       <div className="mt-4 flex gap-3">
-        <button className={`${btnCls} flex-1`} disabled={busy || invalid} onClick={() => save(vault.isPaused, toLamports(d), toLamports(p))}>Update limits</button>
+        <button className={`${btnCls} flex-1`} disabled={busy || invalid} onClick={() => save(vault.isPaused, toLamports(d), toLamports(p))}>Save limits</button>
         <button
-          className={`flex-1 rounded-lg px-4 py-2 font-medium disabled:opacity-50 ${vault.isPaused ? "bg-emerald-600 hover:bg-emerald-500" : "bg-red-600/80 hover:bg-red-600"}`}
+          className={`flex-1 rounded-lg px-4 py-2 font-medium disabled:opacity-50 ${vault.isPaused ? "bg-emerald-700 text-white hover:bg-emerald-800" : "bg-red-600 text-white hover:bg-red-700"}`}
           disabled={busy}
           onClick={() => save(!vault.isPaused)}
         >{vault.isPaused ? "Unpause" : "Pause vault"}</button>
@@ -62,10 +62,10 @@ export default function PolicyLimitsForm({ ctx, vault, onChange }: { ctx: VaultC
   );
 }
 
-function Stat({ label, value, tone = "text-zinc-100" }: { label: string; value: string; tone?: string }) {
+function Stat({ label, value, tone = "text-ink" }: { label: string; value: string; tone?: string }) {
   return (
-    <div className="rounded-lg bg-zinc-950 p-3">
-      <div className="text-xs text-zinc-500">{label}</div>
+    <div className="rounded-lg border border-line p-3">
+      <div className="text-xs text-muted">{label}</div>
       <div className={`font-semibold tabular-nums ${tone}`}>{value}</div>
     </div>
   );
