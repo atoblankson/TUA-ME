@@ -27,7 +27,7 @@ export default function AuditLogCard({ entries }: { entries: AuditEntry[] }) {
               <li key={e.id} className="py-3 text-sm first:pt-0 last:pb-0">
                 <div className="flex items-center justify-between gap-2">
                   <div className="flex items-center gap-2">
-                    <span className={`text-xs font-medium ${ok ? "text-emerald-700" : "text-red-700"}`}>{ok ? "Sent" : "Blocked"}</span>
+                    <span className={`text-xs font-medium ${ok ? "text-emerald-400" : "text-red-400"}`}>{ok ? "Sent" : "Blocked"}</span>
                     <span className="font-medium text-ink">{e.amountSol} SOL → {e.recipientLabel}</span>
                   </div>
                   <span className="text-xs text-muted tabular-nums">{e.ts}</span>

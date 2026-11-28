@@ -40,8 +40,8 @@ export default function VaultSetupCard({ ctx, onDone }: { ctx: VaultCtx; onDone:
         <label className="block text-sm text-ink">Initial deposit (SOL)
           <input className={inputCls} type="number" step="0.01" min="0" value={deposit} onChange={(e) => setDeposit(e.target.value)} />
         </label>
-        {invalid && <p className="text-sm text-amber-700">{invalid}</p>}
-        {error && <p role="alert" className="text-sm text-red-700">{error}</p>}
+        {invalid && <p className="text-sm text-amber-400">{invalid}</p>}
+        {error && <p role="alert" className="text-sm text-red-400">{error}</p>}
         <button className={`${btnCls} w-full`} disabled={busy || !!invalid}>{busy ? "Confirm in wallet…" : "Create vault and deposit"}</button>
       </form>
     </Card>

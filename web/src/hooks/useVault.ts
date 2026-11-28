@@ -36,6 +36,8 @@ export function useVault() {
     }
   }, [ctx]);
 
+  // Loading the vault whenever the wallet changes is a real external sync, which this rule can't tell apart.
+  // eslint-disable-next-line react-hooks/set-state-in-effect
   useEffect(() => { refresh(); }, [refresh]);
 
   return { ctx, vault, loading, error, refresh };

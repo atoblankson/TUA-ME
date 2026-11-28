@@ -63,7 +63,7 @@ export default function Home() {
         status: "CONFIRMED",
         recipientLabel: res.recipientLabel,
         amountSol: res.amountSol,
-        detail: "Passed Policy Vault + Firecrawl checks and executed.",
+        detail: "Within your limits and the recipient checked out.",
         sig,
       },
       ...prev,
@@ -85,6 +85,8 @@ export default function Home() {
   ] as const;
 
   return (
+    <>
+    <div aria-hidden="true" className="h-0.5 bg-gradient-to-r from-violet to-accent" />
     <div className="mx-auto max-w-3xl px-4 pb-16">
       <header className="flex flex-wrap items-center justify-between gap-4 py-5">
         <span className="text-lg font-semibold tracking-tight">KasaPay</span>
@@ -93,7 +95,7 @@ export default function Home() {
 
       {!ctx ? (
         <section className="mx-auto mt-16 max-w-md text-center">
-          <h1 className="text-3xl font-semibold tracking-tight">Pay by voice, within limits you set.</h1>
+          <h1 className="text-3xl font-semibold tracking-tight text-balance">Pay by voice, within limits you set.</h1>
           <p className="mt-3 text-muted">
             Your spending limits live on Solana. KasaPay checks every payment against them, and against known scam sites, before you sign.
           </p>
@@ -106,7 +108,7 @@ export default function Home() {
         <p className="mt-10 text-sm text-muted">Loading your vault…</p>
       ) : !vault ? (
         <div className="mx-auto mt-6 max-w-md space-y-4">
-          {error && <p role="alert" className="text-sm text-red-700">{error}</p>}
+          {error && <p role="alert" className="text-sm text-red-400">{error}</p>}
           <VaultSetupCard ctx={ctx} onDone={refresh} />
         </div>
       ) : (
@@ -123,24 +125,22 @@ export default function Home() {
               </button>
             ))}
           </nav>
-          {error && <p role="alert" className="mb-4 text-sm text-red-700">{error}</p>}
+          {error && <p role="alert" className="mb-4 text-sm text-red-400">{error}</p>}
           <main className="space-y-5">
-            {tab === "pay" && (
-              <>
-                <VoiceCopilotPanel ownerPubkey={ctx.owner.toBase58()} onCheck={runCheck} lastResult={result} />
-                {checking && <p className="text-sm text-muted">Checking your limits and the recipient…</p>}
-                {checkError && <p role="alert" className="text-sm text-red-700">{checkError}</p>}
+            <div hidden={tab !== "pay"} className="space-y-5">
+                <VoiceCopilotPanel ownerPubkey={ctx.owner.toBase58()} onCheck={runCheck} lastResult={result} checking={checking} />
+                {checkError && <p role="alert" className="text-sm text-red-400">{checkError}</p>}
                 {result && !checking && <RiskReportCard key={resultKey} result={result} ctx={ctx} onExecuted={handleExecuted} />}
-              </>
-            )}
-            {tab === "limits" && (
+            </div>
+            <div hidden={tab !== "limits"}>
               <PolicyLimitsForm key={`${vault.dailyLimit}-${vault.perTxLimit}-${vault.spentToday}-${vault.isPaused}`} ctx={ctx} vault={vault} onChange={refresh} />
-            )}
-            {tab === "contacts" && <ContactsList mock={isMock(ctx ?? {})} />}
-            {tab === "activity" && <AuditLogCard entries={audit} />}
+            </div>
+            <div hidden={tab !== "contacts"}><ContactsList mock={isMock(ctx ?? {})} /></div>
+            <div hidden={tab !== "activity"}><AuditLogCard entries={audit} /></div>
           </main>
         </>
       )}
     </div>
+    </>
   );
 }

@@ -1,14 +1,24 @@
 @import "tailwindcss";
 
-/* One neutral canvas, one accent. Patterns borrowed from Mercury/Wise DESIGN.md, not their brand. */
+/* Dark canvas with Solana's own green + violet pair; the gradient is used once (header rule), never on surfaces. */
 @theme inline {
-  --color-canvas: #f5f4ef;
-  --color-surface: #ffffff;
-  --color-line: #e3e1d9;
-  --color-ink: #1b1d1a;
-  --color-muted: #6a6d66;
-  --color-accent: #1d5a3c;
-  --color-accent-hover: #164830;
+  --color-canvas: #0d0d12;
+  --color-surface: #15151c;
+  --color-line: #26262f;
+  --color-ink: #ececf1;
+  --color-muted: #8d8d9b;
+  --color-accent: #14f195;
+  --color-accent-hover: #4af5b0;
+  --color-on-accent: #0b0b0f;
+  --color-violet: #9945ff;
   --font-sans: var(--font-geist-sans);
   --font-mono: var(--font-geist-mono);
+}
+
+:root {
+  color-scheme: dark;
+}
+
+::selection {
+  background: color-mix(in srgb, var(--color-violet) 45%, transparent);
 }

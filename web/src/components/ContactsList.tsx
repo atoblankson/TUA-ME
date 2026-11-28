@@ -11,7 +11,7 @@ export default function ContactsList({ mock }: { mock: boolean }) {
 
   return (
     <Card title="Trusted contacts">
-      {error && <p className="text-sm text-red-700">{error}</p>}
+      {error && <p className="text-sm text-red-400">{error}</p>}
       <ul className="divide-y divide-line">
         {contacts.map((c) => (
           <li key={c.pubkey} className="flex items-center justify-between py-2.5 text-sm">

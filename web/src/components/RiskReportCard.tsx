@@ -32,30 +32,30 @@ export default function RiskReportCard({
   }
 
   return (
-    <Card className={ok ? "border-emerald-200" : "border-red-200"}>
+    <Card className={ok ? "border-emerald-500/30" : "border-red-500/30"}>
       <div className="mb-4 flex items-center justify-between">
-        <h2 className={`text-lg font-semibold ${ok ? "text-emerald-700" : "text-red-700"}`}>
+        <h2 className={`text-lg font-semibold ${ok ? "text-emerald-400" : "text-red-400"}`}>
           {ok ? "Ready to send" : "This payment was blocked"}
         </h2>
         <span className="text-sm text-muted">Risk: {result.riskLevel.toLowerCase()}</span>
       </div>
       <dl className="mb-4 grid grid-cols-2 gap-y-2 text-sm">
-        <dt className="text-muted">Recipient</dt><dd className="text-right text-ink">{result.recipientLabel}</dd>
+        <dt className="text-muted">Recipient</dt><dd className="min-w-0 break-all text-right text-ink">{result.recipientLabel}</dd>
         <dt className="text-muted">Amount</dt><dd className="text-right tabular-nums text-ink">{result.amountSol} SOL</dd>
         <dt className="text-muted">Left today after this</dt><dd className="text-right tabular-nums text-ink">{result.remainingDailySol.toFixed(3)} SOL</dd>
         <dt className="text-muted">Simulation</dt><dd className="text-right text-ink">{result.simulationSuccess ? "Passed" : "Failed"}</dd>
         <dt className="text-muted">Site check</dt><dd className="text-right text-ink">{result.firecrawlNotes}</dd>
       </dl>
       {!ok && (
-        <ul className="mb-4 space-y-1 rounded-lg bg-red-50 p-3 text-sm text-red-800">
+        <ul className="mb-4 space-y-1 rounded-lg bg-red-500/10 p-3 text-sm text-red-400">
           {reasons.map((r) => <li key={r}>{r}</li>)}
         </ul>
       )}
-      {error && <p role="alert" className="mb-3 text-sm text-red-700">{error}</p>}
+      {error && <p role="alert" className="mb-3 text-sm text-red-400">{error}</p>}
       {sig ? (
-        <div className="rounded-lg bg-emerald-50 p-3 text-center text-sm text-emerald-700">
+        <div className="rounded-lg bg-emerald-500/10 p-3 text-center text-sm text-emerald-400">
           {sig.startsWith("KasaDemo") ? (
-            <span>Sent from the demo vault · <code className="text-emerald-700">{sig}</code></span>
+            <span>Sent from the demo vault · <code className="text-emerald-400">{sig}</code></span>
           ) : (
             <a className="underline" href={explorerTx(sig)} target="_blank" rel="noreferrer">
               Sent. View on Solana Explorer

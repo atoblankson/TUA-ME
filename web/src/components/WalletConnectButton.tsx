@@ -13,9 +13,10 @@ export default function WalletConnectButton({ onResetDemo }: { onResetDemo?: () 
   const [err, setErr] = useState<string | null>(null);
 
   useEffect(() => {
-    if (!publicKey) return setBalance(demoActive ? 5.0 : null);
+    if (!publicKey) return;
     connection.getBalance(publicKey).then((b) => setBalance(toSol(b))).catch(() => setBalance(null));
-  }, [connection, publicKey, demoActive]);
+  }, [connection, publicKey]);
+  const shownBalance = publicKey ? balance : demoActive ? 5.0 : null;
 
   function resetDemo() {
     mockClearVault(DEMO_WALLET_PUBKEY.toBase58());
@@ -36,7 +37,7 @@ export default function WalletConnectButton({ onResetDemo }: { onResetDemo?: () 
     <div className="flex flex-col items-end gap-1">
       <div className="flex flex-wrap items-center gap-3 text-sm">
         <span className="text-muted">{USE_MOCKS || demoActive ? "Devnet · demo" : "Devnet"}</span>
-        {balance !== null && <span className="tabular-nums text-ink">{balance.toFixed(3)} SOL</span>}
+        {shownBalance !== null && <span className="tabular-nums text-ink">{shownBalance.toFixed(3)} SOL</span>}
         {publicKey ? (
           <button onClick={disconnect} className={ghost} title="Disconnect wallet">
             {publicKey.toBase58().slice(0, 4)}…{publicKey.toBase58().slice(-4)} · Disconnect
@@ -49,12 +50,12 @@ export default function WalletConnectButton({ onResetDemo }: { onResetDemo?: () 
             <button onClick={() => setDemoActive(false)} className={ghost}>Exit demo</button>
           </>
         ) : (
-          <button onClick={handleConnect} disabled={connecting} className="rounded-lg bg-accent px-4 py-2 font-medium text-white hover:bg-accent-hover disabled:opacity-50">
+          <button onClick={handleConnect} disabled={connecting} className="rounded-lg bg-accent px-4 py-2 font-medium text-on-accent hover:bg-accent-hover disabled:opacity-50">
             {connecting ? "Connecting…" : "Connect wallet"}
           </button>
         )}
       </div>
-      {err && <p role="alert" className="text-xs text-amber-700">{err}</p>}
+      {err && <p role="alert" className="text-xs text-amber-400">{err}</p>}
     </div>
   );
 }
