@@ -36,7 +36,7 @@ export default function WalletPill({ onResetDemo, vault }: { onResetDemo?: () =>
   }
 
   return (
-    <div className="flex flex-col items-end gap-1.5">
+    <div data-tour="wallet-pill" className="flex flex-col items-end gap-1.5">
       {publicKey ? (
         <div className="glass-panel flex flex-wrap items-center gap-2.5 rounded-full px-3.5 py-2 text-xs font-medium text-ink">
           <span className="flex items-center gap-1.5">

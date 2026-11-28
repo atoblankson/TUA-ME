@@ -8,6 +8,7 @@ interface SidebarProps {
   activityCount: number;
   connected: boolean;
   onDisconnect: () => void;
+  onReplayTour?: () => void;
   disabled?: boolean;
 }
 
@@ -17,6 +18,7 @@ export default function Sidebar({
   activityCount,
   connected,
   onDisconnect,
+  onReplayTour,
   disabled = false,
 }: SidebarProps) {
   const items: { id: NavTab; label: string; badge?: number; icon: React.ReactNode }[] = [
@@ -83,7 +85,7 @@ export default function Sidebar({
         </div>
 
         {/* Middle vertically centered nav icons */}
-        <nav className="flex flex-col items-center gap-2.5">
+        <nav data-tour="sidebar-nav" className="flex flex-col items-center gap-2.5">
           {items.map((item) => {
             const active = activeTab === item.id;
             return (
@@ -114,27 +116,47 @@ export default function Sidebar({
           })}
         </nav>
 
-        {/* Bottom disconnect wallet icon */}
-        <button
-          type="button"
-          onClick={onDisconnect}
-          disabled={!connected}
-          aria-label="Disconnect wallet"
-          className="group relative flex h-10 w-10 items-center justify-center rounded-full text-slate-400 transition hover:bg-rose-50 hover:text-rose-500 focus-visible:outline-2 focus-visible:outline-pink-500 disabled:pointer-events-none disabled:opacity-35"
-        >
-          <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-            <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" />
-            <polyline points="16 17 21 12 16 7" />
-            <line x1="21" y1="12" x2="9" y2="12" />
-          </svg>
-          <span className="pointer-events-none absolute left-14 whitespace-nowrap rounded-xl bg-slate-800/90 px-2.5 py-1 text-xs font-medium text-white opacity-0 shadow-md transition-opacity group-hover:opacity-100">
-            Disconnect wallet
-          </span>
-        </button>
+        {/* Bottom tour & disconnect controls */}
+        <div className="flex flex-col items-center gap-2">
+          {onReplayTour && (
+            <button
+              type="button"
+              onClick={onReplayTour}
+              aria-label="Replay walkthrough"
+              className="group relative flex h-10 w-10 items-center justify-center rounded-full text-slate-400 transition hover:bg-white/75 hover:text-ink focus-visible:outline-2 focus-visible:outline-pink-500"
+            >
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                <circle cx="12" cy="12" r="9" />
+                <path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3" />
+                <line x1="12" y1="17" x2="12.01" y2="17" />
+              </svg>
+              <span className="pointer-events-none absolute left-14 whitespace-nowrap rounded-xl bg-slate-800/90 px-2.5 py-1 text-xs font-medium text-white opacity-0 shadow-md transition-opacity group-hover:opacity-100">
+                Replay tour
+              </span>
+            </button>
+          )}
+          <button
+            type="button"
+            onClick={onDisconnect}
+            disabled={!connected}
+            aria-label="Disconnect wallet"
+            className="group relative flex h-10 w-10 items-center justify-center rounded-full text-slate-400 transition hover:bg-rose-50 hover:text-rose-500 focus-visible:outline-2 focus-visible:outline-pink-500 disabled:pointer-events-none disabled:opacity-35"
+          >
+            <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+              <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" />
+              <polyline points="16 17 21 12 16 7" />
+              <line x1="21" y1="12" x2="9" y2="12" />
+            </svg>
+            <span className="pointer-events-none absolute left-14 whitespace-nowrap rounded-xl bg-slate-800/90 px-2.5 py-1 text-xs font-medium text-white opacity-0 shadow-md transition-opacity group-hover:opacity-100">
+              Disconnect wallet
+            </span>
+          </button>
+        </div>
       </aside>
 
       {/* Mobile bottom floating nav pill */}
       <nav
+        data-tour="mobile-nav"
         aria-label="Mobile navigation"
         className="glass-panel fixed bottom-3 left-4 right-4 z-30 flex items-center justify-around rounded-[22px] px-2 py-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] md:hidden"
       >
@@ -163,6 +185,20 @@ export default function Sidebar({
             </button>
           );
         })}
+        {onReplayTour && (
+          <button
+            type="button"
+            onClick={onReplayTour}
+            aria-label="Replay walkthrough"
+            className="flex h-10 w-11 items-center justify-center rounded-full text-slate-400 hover:text-ink"
+          >
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+              <circle cx="12" cy="12" r="9" />
+              <path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3" />
+              <line x1="12" y1="17" x2="12.01" y2="17" />
+            </svg>
+          </button>
+        )}
         {connected && (
           <button
             type="button"

@@ -10,6 +10,7 @@ interface AppShellProps {
   connected: boolean;
   onDisconnect: () => void;
   onResetDemo: () => void;
+  onReplayTour?: () => void;
   vault?: VaultView | null;
   navDisabled?: boolean;
   children: React.ReactNode;
@@ -22,6 +23,7 @@ export default function AppShell({
   connected,
   onDisconnect,
   onResetDemo,
+  onReplayTour,
   vault,
   navDisabled = false,
   children,
@@ -34,6 +36,7 @@ export default function AppShell({
         activityCount={activityCount}
         connected={connected}
         onDisconnect={onDisconnect}
+        onReplayTour={onReplayTour}
         disabled={navDisabled}
       />
 

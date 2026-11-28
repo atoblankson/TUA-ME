@@ -435,16 +435,18 @@ export default function VoiceCopilotPanel({
       {/* Top Hero: Headline + Orb (stays full-size and centered) */}
       <div className="flex shrink-0 flex-col items-center gap-6 transition-all duration-500 sm:gap-8">
         <Headline />
-        <Orb
-          status={status}
-          speaking={speaking}
-          checking={busy}
-          muted={muted}
-          hideReflection={showDrawer}
-          ringRef={ringRef}
-          onToggleVoice={live ? stop : start}
-          onToggleMute={toggleMute}
-        />
+        <div data-tour="voice-orb">
+          <Orb
+            status={status}
+            speaking={speaking}
+            checking={busy}
+            muted={muted}
+            hideReflection={showDrawer}
+            ringRef={ringRef}
+            onToggleVoice={live ? stop : start}
+            onToggleMute={toggleMute}
+          />
+        </div>
       </div>
 
       {/* Error banner (when preflight throws before a result returns) */}
@@ -458,10 +460,12 @@ export default function VoiceCopilotPanel({
 
       {/* Bottom pinned zone: Chips above, then Voice/Approval drawer tucked directly behind CommandBar */}
       <div className="flex w-full shrink-0 flex-col items-center gap-2.5">
-        <ChipRow
-          chips={DEMO_PROMPTS}
-          onSelectChip={(cmd) => runCommand(cmd)}
-        />
+        <div data-tour="demo-chips" className="flex w-full justify-center">
+          <ChipRow
+            chips={DEMO_PROMPTS}
+            onSelectChip={(cmd) => runCommand(cmd)}
+          />
+        </div>
         <div className="flex w-full max-w-[660px] flex-col items-center">
           {showDrawer && (
             <ReplyBubble
@@ -480,15 +484,17 @@ export default function VoiceCopilotPanel({
               onClose={live || connecting ? stop : clearSession}
             />
           )}
-          <CommandBar
-            value={typed}
-            onChange={setTyped}
-            onSubmit={submitTyped}
-            onToggleVoice={live ? stop : start}
-            live={live}
-            connecting={connecting}
-            checking={busy}
-          />
+          <div data-tour="command-bar" className="w-full">
+            <CommandBar
+              value={typed}
+              onChange={setTyped}
+              onSubmit={submitTyped}
+              onToggleVoice={live ? stop : start}
+              live={live}
+              connecting={connecting}
+              checking={busy}
+            />
+          </div>
         </div>
       </div>
     </div>

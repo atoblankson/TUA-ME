@@ -10,6 +10,7 @@ import AppShell from "@/components/AppShell";
 import type { NavTab } from "@/components/Sidebar";
 import { useDemoWallet } from "@/components/Providers";
 import { useVault } from "@/hooks/useVault";
+import { useOnboardingTour, type TourStage } from "@/hooks/useOnboardingTour";
 import { simulateAndCheck } from "@/client/api";
 import { isMock } from "@/client/vault";
 import type { SimulateRequest, SimulateResult } from "@/types/kasapay";
@@ -24,6 +25,27 @@ export default function Home() {
   const [resultKey, setResultKey] = useState(0);
   const [audit, setAudit] = useState<AuditEntry[]>([]);
   const [tab, setTab] = useState<NavTab>("pay");
+
+  const tourStage: TourStage | null = !ctx
+    ? "landing"
+    : vault && tab === "pay"
+      ? "main"
+      : null;
+  const { startTour } = useOnboardingTour(tourStage);
+
+  function handleReplayTour() {
+    if (!ctx) {
+      startTour("landing");
+      return;
+    }
+    if (!vault) return;
+    if (tab !== "pay") {
+      setTab("pay");
+      window.setTimeout(() => startTour("main"), 50);
+    } else {
+      startTour("main");
+    }
+  }
 
   const ownerAddr = ctx?.owner.toBase58() ?? publicKey?.toBase58();
 
@@ -107,12 +129,13 @@ export default function Home() {
       connected={!!publicKey || demoActive}
       onDisconnect={handleDisconnect}
       onResetDemo={handleResetDemo}
+      onReplayTour={!ctx || vault ? handleReplayTour : undefined}
       vault={vault}
       navDisabled={!vault}
     >
       {!ctx ? (
         <section className="flex min-h-screen items-center justify-center px-4 pb-20 md:pb-6">
-          <div className="glass-panel max-w-md rounded-[28px] p-8 text-center sm:p-10">
+          <div data-tour="landing-card" className="glass-panel max-w-md rounded-[28px] p-8 text-center sm:p-10">
             <div className="mx-auto mb-5 flex h-16 w-16 items-center justify-center rounded-full bg-gradient-to-br from-[#E879C8] via-[#F3A6E0] to-[#4FD1D9] text-white shadow-lg shadow-pink-500/20">
               <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
                 <rect x="9" y="3" width="6" height="11" rx="3" />
@@ -126,6 +149,7 @@ export default function Home() {
               Check balances, screen scam links, and send SOL by voice — with spending limits enforced on Solana before you sign.
             </p>
             <button
+              data-tour="try-demo-btn"
               onClick={() => setDemoActive(true)}
               className="mt-7 w-full rounded-full bg-gradient-to-r from-[#F472B6] to-[#EC4899] px-6 py-3 text-sm font-semibold text-white shadow-md shadow-pink-500/25 transition hover:-translate-y-0.5 hover:brightness-105 sm:w-auto"
             >
