@@ -76,3 +76,12 @@ Notes:
   keep that shape.
 - `KWAME_DEVNET_ADDRESS` / `AMA_DEVNET_ADDRESS` in Nana's `web/.env.local` are freshly generated placeholders.
   Share the team-approved ones if you have them.
+
+## ✅ Resolved — 2026-11-28
+Stephen upgraded the program in place at slot `527363664` (same ID `HDsVa4…UtSj`).
+`scripts/e2e-devnet.ts` passed end-to-end against it with test wallet `JbtY2GvCVaBQYh5pDF3b3yWGQHdqSyJ6RP7EYc3ciy4`:
+signed transfer confirmed —
+[3RwKgDyy…bZ7G](https://explorer.solana.com/tx/3RwKgDyy875gP1vKUvJMfKT7Z2rN36HWuBK6KG2HpGQFu8Ri7mkM4dHkMvdp1FqXuBB7CcRntp4xr4ELQBWkbZ7G?cluster=devnet);
+API blocks 5 SOL; prepare-tx returns 409 over-limit; direct 0.6 SOL `execute_transfer` rejected on-chain
+with `ExceedsPerTxLimit`; pause blocks payments. Recipients now use the team addresses
+(Kwame `GP73…vwmj`, Ama `FxQe…4KU1`).
