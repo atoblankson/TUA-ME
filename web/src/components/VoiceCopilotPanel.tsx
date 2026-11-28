@@ -1,6 +1,5 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
-import type Vapi from "@vapi-ai/web";
 import Card, { btnCls, inputCls } from "./Card";
 import type { SimulateRequest, SimulateResult } from "@/types/kasapay";
 import { VAPI_ASSISTANT_ID, VAPI_PUBLIC_KEY } from "@/client/config";
@@ -37,7 +36,8 @@ export default function VoiceCopilotPanel({
   onCheck: (args: ToolArgs) => void;
   lastResult?: SimulateResult | null;
 }) {
-  const vapiRef = useRef<Vapi | null>(null);
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const vapiRef = useRef<any>(null);
   const [status, setStatus] = useState<"idle" | "connecting" | "live">("idle");
   const [speaking, setSpeaking] = useState(false);
   const [volume, setVolume] = useState(0);
@@ -82,63 +82,29 @@ export default function VoiceCopilotPanel({
 
   async function start() {
     setError(null);
-    if (!VAPI_PUBLIC_KEY || !VAPI_ASSISTANT_ID) {
-      // Browser SpeechRecognition fallback for zero-key voice demo
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      const SR = (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition;
-      if (!SR) {
-        setError("Vapi keys not set & browser SpeechRecognition unavailable. Use the quick demo buttons or text box below.");
-        return;
-      }
-      const rec = new SR();
-      rec.lang = "en-US";
-      rec.interimResults = false;
-      setStatus("live");
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      rec.onresult = (ev: any) => {
-        const transcript = ev.results?.[0]?.[0]?.transcript ?? "";
-        if (transcript) runCommand(transcript);
-        setStatus("idle");
-      };
-      rec.onerror = () => {
-        setError("Mic permission denied or no speech detected. Use the quick demo buttons below.");
-        setStatus("idle");
-      };
-      rec.onend = () => setStatus("idle");
-      rec.start();
+    // Browser SpeechRecognition fallback for zero-key voice demo
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const SR = (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition;
+    if (!SR) {
+      setError("Browser SpeechRecognition unavailable. Use the quick demo buttons or text box below.");
       return;
     }
-
-    setStatus("connecting");
-    if (!vapiRef.current) {
-      const { default: VapiCtor } = await import("@vapi-ai/web");
-      const v = new VapiCtor(VAPI_PUBLIC_KEY);
-      v.on("call-start", () => setStatus("live"));
-      v.on("call-end", () => { setStatus("idle"); setVolume(0); setSpeaking(false); });
-      v.on("speech-start", () => setSpeaking(true));
-      v.on("speech-end", () => setSpeaking(false));
-      v.on("volume-level", (l: number) => setVolume(l));
-      v.on("error", (e: unknown) => { setError(String((e as Error)?.message ?? JSON.stringify(e))); setStatus("idle"); });
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      v.on("message", (m: any) => {
-        if (m.type === "transcript") {
-          setLines((prev) => {
-            const last = prev[prev.length - 1];
-            const line = { role: m.role, text: m.transcript, final: m.transcriptType === "final" };
-            return last && !last.final && last.role === m.role ? [...prev.slice(0, -1), line] : [...prev, line];
-          });
-        }
-        if (m.type === "tool-calls") {
-          for (const call of m.toolCallList ?? []) {
-            if (call.function?.name !== "simulate_and_check_risk") continue;
-            const a = call.function.arguments;
-            onCheckRef.current(typeof a === "string" ? JSON.parse(a) : a);
-          }
-        }
-      });
-      vapiRef.current = v;
-    }
-    await vapiRef.current.start(VAPI_ASSISTANT_ID, { variableValues: { ownerPubkey } });
+    const rec = new SR();
+    rec.lang = "en-US";
+    rec.interimResults = false;
+    setStatus("live");
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    rec.onresult = (ev: any) => {
+      const transcript = ev.results?.[0]?.[0]?.transcript ?? "";
+      if (transcript) runCommand(transcript);
+      setStatus("idle");
+    };
+    rec.onerror = () => {
+      setError("Mic permission denied or no speech detected. Use the quick demo buttons below.");
+      setStatus("idle");
+    };
+    rec.onend = () => setStatus("idle");
+    rec.start();
   }
 
   function stop() { vapiRef.current?.stop(); setStatus("idle"); }

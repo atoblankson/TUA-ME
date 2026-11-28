@@ -1,12 +1,8 @@
 "use client";
 import { createContext, useContext, useState } from "react";
-import { ConnectionProvider, WalletProvider } from "@solana/wallet-adapter-react";
-import { WalletModalProvider } from "@solana/wallet-adapter-react-ui";
-import { PublicKey } from "@solana/web3.js";
-import "@solana/wallet-adapter-react-ui/styles.css";
-import { RPC_URL } from "@/client/config";
+import { SimplePubkey, WalletProvider } from "@/client/wallet";
 
-export const DEMO_WALLET_PUBKEY = new PublicKey("11111111111111111111111111111111");
+export const DEMO_WALLET_PUBKEY = new SimplePubkey("Demo7xK9mP3vL4cJ6hF1dS0gE3xQzUoYiTnM9aBqX3yR");
 
 interface DemoWalletContextValue {
   demoActive: boolean;
@@ -22,17 +18,12 @@ export function useDemoWallet() {
   return useContext(DemoWalletContext);
 }
 
-// Phantom/Solflare register via Wallet Standard, so no adapter list is needed.
 export default function Providers({ children }: { children: React.ReactNode }) {
   const [demoActive, setDemoActive] = useState(false);
 
   return (
     <DemoWalletContext.Provider value={{ demoActive, setDemoActive }}>
-      <ConnectionProvider endpoint={RPC_URL}>
-        <WalletProvider wallets={[]} autoConnect>
-          <WalletModalProvider>{children}</WalletModalProvider>
-        </WalletProvider>
-      </ConnectionProvider>
+      <WalletProvider>{children}</WalletProvider>
     </DemoWalletContext.Provider>
   );
 }

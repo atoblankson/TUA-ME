@@ -1,6 +1,6 @@
 "use client";
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { useConnection, useWallet, type WalletContextState } from "@solana/wallet-adapter-react";
+import { useConnection, useWallet, type WalletContextState } from "@/client/wallet";
 import type { VaultView } from "@/types/kasapay";
 import { fetchVault, type VaultCtx } from "@/client/vault";
 import { DEMO_WALLET_PUBKEY, useDemoWallet } from "@/components/Providers";
@@ -19,7 +19,7 @@ export function useVault() {
     if (!owner) return null;
     const effectiveWallet: WalletContextState = wallet.publicKey
       ? wallet
-      : ({ ...wallet, publicKey: owner, connected: true } as WalletContextState);
+      : { ...wallet, publicKey: owner, connected: true };
     return { connection, wallet: effectiveWallet, owner };
   }, [connection, wallet, owner]);
 

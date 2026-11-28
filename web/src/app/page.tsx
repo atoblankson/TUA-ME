@@ -1,6 +1,6 @@
 "use client";
 import { useState } from "react";
-import { useWallet } from "@solana/wallet-adapter-react";
+import { useWallet } from "@/client/wallet";
 import WalletConnectButton from "@/components/WalletConnectButton";
 import VaultSetupCard from "@/components/VaultSetupCard";
 import PolicyLimitsForm from "@/components/PolicyLimitsForm";
