@@ -2,6 +2,7 @@
 
 # dependencies
 /node_modules
+/web/node_modules/
 /.pnp
 .pnp.*
 .yarn/*
@@ -15,10 +16,15 @@
 
 # next.js
 /.next/
+/web/.next/
 /out/
 
 # production
 /build
+/target/
+/.anchor/
+/anchor/.anchor/
+/anchor/target/
 
 # misc
 .DS_Store

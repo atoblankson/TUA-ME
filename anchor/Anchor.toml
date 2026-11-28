@@ -1,0 +1,9 @@
+[toolchain]
+anchor_version = "1.2.2"
+
+[programs.localnet]
+kasapay_vault = "5tbixPL51XGx4dizs1gBsvuRoxSDm2WYLE5X521S9Tf"
+
+[provider]
+cluster = "localnet"
+wallet = "~/.config/solana/id.json"
