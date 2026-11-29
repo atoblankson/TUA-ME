@@ -202,7 +202,7 @@ export default function VoiceCopilotPanel({
     setQueryBusy(true);
     try {
       if (intent.kind === "balance") {
-        const walletLamports = mock
+        const walletLamports = ctx.demo
           ? mockWalletLamports(ownerPubkey)
           : await ctx.connection.getBalance(ctx.owner).catch(() => null);
         const vaultSol = toSol(vault.treasuryLamports).toFixed(3);
@@ -302,8 +302,18 @@ export default function VoiceCopilotPanel({
     return true;
   }
 
+  function stopSpeaking() {
+    if (typeof window !== "undefined" && "speechSynthesis" in window) {
+      window.speechSynthesis.cancel();
+    }
+    window.clearInterval(speakWatch);
+    currentUtterance = null;
+    setSpeaking(false);
+  }
+
   async function start() {
     setError(null);
+    stopSpeaking();
     if (VAPI_PUBLIC_KEY && VAPI_ASSISTANT_ID) return startVapi();
     // Browser SpeechRecognition fallback for zero-key voice demo
     // eslint-disable-next-line @typescript-eslint/no-explicit-any

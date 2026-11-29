@@ -23,9 +23,11 @@ export function lamports(value) {
   return amount;
 }
 
+const DEFAULT_DEVNET_PROGRAM_ID = 'HDsVa4XLb93EaX3o2hoaUPkpjn3GkCWwD9Jfi6bJUtSj';
+
 export function vaultContext(ownerPubkey) {
   const owner = publicKey(ownerPubkey);
-  const programId = new PublicKey(process.env.NEXT_PUBLIC_PROGRAM_ID);
+  const programId = new PublicKey(process.env.NEXT_PUBLIC_PROGRAM_ID || DEFAULT_DEVNET_PROGRAM_ID);
   const connection = new Connection(process.env.NEXT_PUBLIC_SOLANA_RPC || 'https://api.devnet.solana.com', {
     commitment: 'confirmed',
     disableRetryOnRateLimit: true,
