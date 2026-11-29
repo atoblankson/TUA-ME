@@ -8,7 +8,7 @@
         "type": "object",
         "required": ["recipientInput", "amountSol"],
         "properties": {
-          "recipientInput": { "type": "string" },
+          "recipientInput": { "type": "string", "description": "Saved contact name (for example, Kwame) or full Solana address. Pass the contact name as spoken so KasaPay can resolve it." },
           "amountSol": { "type": "string", "description": "Positive SOL amount as a decimal string." },
           "targetUrlOrToken": { "type": "string" }
         }
