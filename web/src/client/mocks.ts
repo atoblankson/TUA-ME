@@ -79,7 +79,7 @@ export async function mockSimulate(req: SimulateRequest): Promise<SimulateResult
 
   const probe = (lower + " " + (req.targetUrlOrToken ?? "")).toLowerCase();
   const looksLikeScam =
-    probe.includes("fake") || probe.includes("airdrop") || probe.includes("drain") || probe.includes("claim") || probe.includes(".xyz");
+    probe.includes("fake") || probe.includes("airdrop") || probe.includes("drain") || probe.includes("claim") || probe.includes(".xyz") || probe.includes("defex.cc");
 
   let firecrawlNotes = "No scam indicators found.";
   if (looksLikeScam) {

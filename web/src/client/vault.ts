@@ -37,7 +37,10 @@ const ix = (programId: PublicKey, keys: [PublicKey, boolean, boolean][], data: U
 async function signSendConfirm(ctx: VaultCtx, tx: Transaction | VersionedTransaction, blockhash: string, lastValidBlockHeight: number) {
   if (!ctx.wallet.signTransaction) throw new Error("Connect Phantom or Solflare to sign.");
   const signed = await ctx.wallet.signTransaction(tx);
-  const sig = await conn().sendRawTransaction(signed.serialize());
+  const sig = await conn().sendRawTransaction(signed.serialize(), {
+    preflightCommitment: "confirmed",
+    maxRetries: 3,
+  });
   const res = await conn().confirmTransaction({ signature: sig, blockhash, lastValidBlockHeight }, "confirmed");
   if (res.value.err) throw new Error(`Transaction failed: ${JSON.stringify(res.value.err)}`);
   return sig;
@@ -45,7 +48,8 @@ async function signSendConfirm(ctx: VaultCtx, tx: Transaction | VersionedTransac
 
 async function sendIxs(ctx: VaultCtx, ixs: TransactionInstruction[]) {
   const owner = new PublicKey(ctx.owner.toBase58());
-  const { blockhash, lastValidBlockHeight } = await conn().getLatestBlockhash();
+  // Use a finalized blockhash so load-balanced public Devnet RPC nodes all recognize it during preflight.
+  const { blockhash, lastValidBlockHeight } = await conn().getLatestBlockhash("finalized");
   const tx = new Transaction({ feePayer: owner, blockhash, lastValidBlockHeight }).add(...ixs);
   return signSendConfirm(ctx, tx, blockhash, lastValidBlockHeight);
 }

@@ -15,7 +15,7 @@ const HINTS = [
   "Ask about your balance, limits, or a link...",
   "Send 0.1 SOL to Kwame",
   "What's my balance?",
-  "Is fake-airdrop-solana.xyz safe?",
+  "Is defex.cc safe?",
 ];
 
 export default function CommandBar({

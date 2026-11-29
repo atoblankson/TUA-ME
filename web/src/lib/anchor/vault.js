@@ -64,7 +64,7 @@ export async function transferTransaction(context, recipient, amount) {
     { pubkey: SystemProgram.programId, isSigner: false, isWritable: false },
     { pubkey: SYSVAR_INSTRUCTIONS_PUBKEY, isSigner: false, isWritable: false },
   ];
-  const block = await connection.getLatestBlockhash();
+  const block = await connection.getLatestBlockhash('finalized');
   const message = new TransactionMessage({
     payerKey: owner,
     recentBlockhash: block.blockhash,

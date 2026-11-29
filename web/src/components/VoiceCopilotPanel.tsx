@@ -21,7 +21,7 @@ const DEMO_PROMPTS: readonly PromptChip[] = [
   { label: "Check balance", command: "What's my balance?", tone: "info" },
   { label: "Pay a contact", command: "Send 0.1 SOL to Kwame", tone: "pay" },
   { label: "Over your limit", command: "Send 5 SOL to 6Fu1yR6g2mAo5PiKxN77hvWmMYkBR3Y4oEz2Y3YBnhZ5", tone: "warn" },
-  { label: "Suspicious site", command: "Send 0.2 SOL to Kwame via fake-airdrop-solana.xyz", tone: "danger" },
+  { label: "Suspicious site", command: "Send 0.2 SOL to Kwame via defex.cc", tone: "danger" },
 ];
 
 // Prefer the most natural-sounding installed English voice; browser defaults are the robotic ones.
@@ -274,7 +274,7 @@ export default function VoiceCopilotPanel({
 
       if (intent.kind === "unknown") {
         speakReply(
-          'I did not catch a Solana wallet action there. Try asking "What\'s my balance?", "How much can I spend today?", "Is fake-airdrop-solana.xyz safe?", "Pause my vault", or "Send 0.1 SOL to Kwame".',
+          'I did not catch a Solana wallet action there. Try asking "What\'s my balance?", "How much can I spend today?", "Is defex.cc safe?", "Pause my vault", or "Send 0.1 SOL to Kwame".',
         );
       }
     } catch (e) {
