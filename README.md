@@ -8,9 +8,13 @@ enforces spending policies for funds deposited in an owner-controlled vault.
 
 ![KasaPay in action: a laptop opening on the app, a voice payment, the phone cutaway and a blocked phishing payment](docs/demo/kasapay-demo.gif)
 
-[![Watch the KasaPay demo](docs/demo/kasapay-demo.jpg)](docs/demo/kasapay-demo.mp4)
 
-▶ **[Watch the demo video (2:24)](docs/demo/kasapay-demo.mp4)** · [play in a browser tab](https://github.com/atoblankson/TUA-ME/raw/main/docs/demo/kasapay-demo.mp4)
+
+https://github.com/user-attachments/assets/51108e37-897d-4352-b019-ad20adba49f8
+
+
+
+
 
 A voice payment within limits, an over-limit transfer blocked on-chain, a phishing site flagged before signing, and the Limits, Contacts and Activity screens, shown on laptop and phone.
 
