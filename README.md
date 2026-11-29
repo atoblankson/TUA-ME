@@ -11,17 +11,17 @@ enforces spending policies for funds deposited in an owner-controlled vault.
 A 16-second loop of KasaPay in action. It plays automatically.
 
 <p align="center">
-  <img src="docs/demo/kasapay-demo.gif" width="720" alt="KasaPay in action: a laptop opening on the app, a voice payment being sent, the phone opening into its security layers, and a phishing payment being blocked" />
+  <img src="docs/demo/kasapay-demo.gif" width="100%" alt="KasaPay in action: a laptop opening on the app, a voice payment being sent, the phone opening into its security layers, and a phishing payment being blocked" />
 </p>
 
 <p align="center"><sub>The laptop opens on KasaPay · a voice payment to Kwame goes through · the phone opens to show the layers that check every payment · a payment to a phishing site is blocked.</sub></p>
 
 ### Full walkthrough (2:24)
 
-Every feature, narrated, on laptop and phone. Press play; turn the sound on to hear the voice commands.
+Every feature, narrated, on laptop and phone. Press play, then unmute (GitHub starts videos muted) to hear the narration and voice commands.
 
 <p align="center">
-  <video src="https://github.com/user-attachments/assets/51108e37-897d-4352-b019-ad20adba49f8" width="720" controls></video>
+  <video src="https://github.com/user-attachments/assets/51108e37-897d-4352-b019-ad20adba49f8" width="100%" controls></video>
 </p>
 
 <p align="center"><sub>
