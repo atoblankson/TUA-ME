@@ -136,11 +136,14 @@ export default function Home() {
       {!ctx ? (
         <section className="flex min-h-screen items-center justify-center px-4 pb-20 md:pb-6">
           <div data-tour="landing-card" className="glass-panel max-w-md rounded-[28px] p-8 text-center sm:p-10">
-            <div className="mx-auto mb-5 flex h-16 w-16 items-center justify-center rounded-full bg-gradient-to-br from-[#E879C8] via-[#F3A6E0] to-[#4FD1D9] text-white shadow-lg shadow-pink-500/20">
-              <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
-                <rect x="9" y="3" width="6" height="11" rx="3" />
-                <path d="M5 11a7 7 0 0 0 14 0M12 18v3" />
-              </svg>
+            <div className="mx-auto mb-5 flex h-20 w-20 items-center justify-center overflow-hidden rounded-full border border-white/80 bg-white shadow-lg shadow-pink-500/20">
+              <img
+                src="/kasapay-logo.png"
+                alt="KasaPay"
+                width={80}
+                height={80}
+                className="h-full w-full object-cover"
+              />
             </div>
             <h1 className="text-3xl font-bold tracking-tight text-balance text-ink sm:text-4xl">
               Talk to your Solana wallet, within limits you set.

@@ -76,12 +76,16 @@ export default function Sidebar({
       >
         {/* Top KasaPay logo mark */}
         <div
-          className="flex h-10 w-10 items-center justify-center rounded-full border border-white/80 bg-gradient-to-br from-slate-100 via-white to-pink-100 shadow-xs"
+          className="flex h-10 w-10 items-center justify-center overflow-hidden rounded-full border border-white/80 bg-white shadow-xs"
           title="KasaPay"
         >
-          <span className="bg-gradient-to-br from-slate-700 to-slate-500 bg-clip-text text-base font-bold tracking-tight text-transparent">
-            K
-          </span>
+          <img
+            src="/kasapay-logo.png"
+            alt="KasaPay"
+            width={40}
+            height={40}
+            className="h-full w-full object-cover"
+          />
         </div>
 
         {/* Middle vertically centered nav icons */}
