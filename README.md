@@ -20,9 +20,7 @@ A 16-second loop of KasaPay in action. It plays automatically.
 
 Every feature, narrated, on laptop and phone. Press play, then unmute (GitHub starts videos muted) to hear the narration and voice commands.
 
-<p align="center">
-  <video src="https://github.com/user-attachments/assets/51108e37-897d-4352-b019-ad20adba49f8" width="100%" controls></video>
-</p>
+https://github.com/user-attachments/assets/51108e37-897d-4352-b019-ad20adba49f8
 
 <p align="center"><sub>
 0:00 Why wallets need guardrails · 0:10 Meet KasaPay · 0:23 Laptop and phone · 0:31 Creating the Policy Vault ·
