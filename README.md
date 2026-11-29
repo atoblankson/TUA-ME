@@ -4,6 +4,16 @@ KasaPay is a voice-first Solana wallet copilot that checks vault balances and
 spending limits, screens links for scam risk, previews SOL transfers, and
 enforces spending policies for funds deposited in an owner-controlled vault.
 
+## Demo
+
+![KasaPay in action: a laptop opening on the app, a voice payment, the phone cutaway and a blocked phishing payment](docs/demo/kasapay-demo.gif)
+
+[![Watch the KasaPay demo](docs/demo/kasapay-demo.jpg)](docs/demo/kasapay-demo.mp4)
+
+▶ **[Watch the demo video (2:24)](docs/demo/kasapay-demo.mp4)** · [play in a browser tab](https://github.com/atoblankson/TUA-ME/raw/main/docs/demo/kasapay-demo.mp4)
+
+A voice payment within limits, an over-limit transfer blocked on-chain, a phishing site flagged before signing, and the Limits, Contacts and Activity screens, shown on laptop and phone.
+
 ## Anchor
 
 Devnet Program ID: `HDsVa4XLb93EaX3o2hoaUPkpjn3GkCWwD9Jfi6bJUtSj`.
