@@ -68,11 +68,27 @@ export function mockDebitWallet(owner: string, lamports: number) {
   localStorage.setItem(walletKey(owner), String(mockWalletLamports(owner) - lamports));
 }
 
+function withinOneEdit(a: string, b: string): boolean {
+  if (Math.abs(a.length - b.length) > 1) return false;
+  let i = 0, j = 0, edits = 0;
+  while (i < a.length && j < b.length) {
+    if (a[i] === b[j]) { i++; j++; continue; }
+    if (++edits > 1) return false;
+    if (a.length > b.length) i++;
+    else if (b.length > a.length) j++;
+    else { i++; j++; }
+  }
+  return edits + (a.length - i) + (b.length - j) <= 1;
+}
+
 export async function mockSimulate(req: SimulateRequest): Promise<SimulateResult> {
   await delay();
-  const input = req.recipientInput.trim();
+  const input = req.recipientInput.trim().replace(/[.!?,]+$/, "");
   const lower = input.toLowerCase();
-  const contact = mockListContacts().find((c) => c.name.toLowerCase() === lower);
+  const contacts = mockListContacts();
+  const contact =
+    contacts.find((c) => c.name.toLowerCase() === lower || c.pubkey === input) ??
+    (lower.length >= 3 && lower.length <= 24 ? contacts.find((c) => withinOneEdit(c.name.toLowerCase(), lower)) : undefined);
   const vault = await mockFetchVault(req.ownerPubkey);
   const amount = toLamports(req.amountSol);
   const reasons = vault ? checkTransfer(vault, amount, now()) : ["No vault set up yet"];

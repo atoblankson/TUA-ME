@@ -93,7 +93,7 @@ export default function Orb({
             onVoiceDetected={setVoiceDetected}
           />
 
-          {/* Hover/focus mic icon (hidden at rest) OR live waveform */}
+          {/* Keep the microphone visible on touchscreens as well as desktops. */}
           {live ? (
             <span className="pointer-events-none absolute inset-0 z-10 flex items-center justify-center gap-1.5">
               <span className="h-5 w-1 animate-pulse rounded-full bg-white/95" />
@@ -102,7 +102,7 @@ export default function Orb({
               <span className="h-8 w-1 animate-pulse rounded-full bg-white/95 [animation-delay:100ms]" />
             </span>
           ) : (
-            <span className="pointer-events-none absolute inset-0 z-10 flex items-center justify-center opacity-0 transition-opacity duration-200 group-hover:opacity-100 group-focus-visible:opacity-100">
+            <span className="pointer-events-none absolute inset-0 z-10 flex items-center justify-center">
               <span className="flex h-12 w-12 items-center justify-center rounded-full bg-white/35 text-slate-800 shadow-sm backdrop-blur-md">
                 <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
                   <rect x="9" y="3" width="6" height="11" rx="3" />
@@ -138,7 +138,7 @@ export default function Orb({
       {/* Hint + Mute replies speaker toggle */}
       <div className={`flex items-center gap-2 ${compact ? "mt-2" : "mt-5"}`}>
         <span className="text-xs font-medium text-muted">
-          {live ? "Listening…" : checking ? "Checking…" : speaking ? "KasaPay is speaking…" : "Tap orb to speak"}
+          {status === "connecting" ? "Connecting voice…" : live ? "Listening…" : checking ? "Checking…" : speaking ? "KasaPay is speaking…" : "Tap the microphone to speak"}
         </span>
         <button
           type="button"

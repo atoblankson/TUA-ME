@@ -1,6 +1,6 @@
 import { SYSVAR_CLOCK_PUBKEY } from '@solana/web3.js';
 import { InputError, readPolicy, vaultContext } from '../../../../lib/anchor/vault.js';
-import { validSecret } from '../../../../lib/contacts.js';
+import { validVapiRequest } from '../../../../lib/contacts.js';
 
 const fallback = 'The vault status service is temporarily unavailable. Please try again.';
 
@@ -62,14 +62,16 @@ export async function POST(request) {
   if (!body) return Response.json({ error: 'Invalid JSON' }, { status: 400 });
 
   if (body.message) {
-    if (!validSecret(request.headers.get('x-vapi-secret'), process.env.VAPI_WEBHOOK_SECRET)) {
+    if (!validVapiRequest(request)) {
       return Response.json({ error: 'Unauthorized' }, { status: 401 });
     }
     const calls = body.message.toolCallList ?? body.message.toolCalls;
     if (body.message.type !== 'tool-calls' || !Array.isArray(calls)) {
       return Response.json({ results: [] });
     }
-    const ownerPubkey = body.message.call?.assistantOverrides?.variableValues?.ownerPubkey;
+    const ownerPubkey =
+      body.message.call?.assistantOverrides?.variableValues?.ownerPubkey ??
+      body.message.assistantOverrides?.variableValues?.ownerPubkey;
     const results = await Promise.all(
       calls.map(async (call) => {
         try {

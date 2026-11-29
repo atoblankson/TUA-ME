@@ -8,6 +8,7 @@ import { parseCopilotIntent } from "@/client/copilotIntent";
 import { remainingDaily } from "@/client/policy";
 import { mockWalletLamports } from "@/client/mocks";
 import { isMock, updatePolicy, type VaultCtx } from "@/client/vault";
+import voiceTools from "../../vapi/tools.json";
 import Headline from "./Headline";
 import Orb from "./Orb";
 import ChipRow, { type PromptChip } from "./ChipRow";
@@ -120,9 +121,12 @@ export default function VoiceCopilotPanel({
   const [muted, setMuted] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const onCheckRef = useRef(onCheck);
+  const demoToolHandler = useRef(handleDemoVoiceTool);
+  const demoVoiceSession = useRef(false);
 
   useEffect(() => {
     onCheckRef.current = onCheck;
+    demoToolHandler.current = handleDemoVoiceTool;
 
   });
   const lastSpokenRef = useRef<SimulateResult | null>(null);
@@ -179,13 +183,26 @@ export default function VoiceCopilotPanel({
     setTimeout(() => { if (el.dataset.flash === kind) delete el.dataset.flash; }, 1400);
   }
 
-  useEffect(() => () => {
-    stopMic();
-    cancelAnimationFrame(rafRef.current);
-    vapiRef.current?.stop();
-    if (typeof window !== "undefined" && "speechSynthesis" in window) {
-      window.speechSynthesis.cancel();
-    }
+  useEffect(() => {
+    // @daily-co/daily-js logs a console.error on normal Vapi server hangup/timeout,
+    // which triggers Next.js's dev error overlay. Downgrade only that benign log to warn.
+    const origError = console.error;
+    console.error = (...args: unknown[]) => {
+      if (args.some((a) => typeof a === "string" && /Meeting ended due to ejection/i.test(a))) {
+        console.warn(...args);
+        return;
+      }
+      origError.apply(console, args);
+    };
+    return () => {
+      console.error = origError;
+      stopMic();
+      cancelAnimationFrame(rafRef.current);
+      vapiRef.current?.stop();
+      if (typeof window !== "undefined" && "speechSynthesis" in window) {
+        window.speechSynthesis.cancel();
+      }
+    };
   }, []);
 
   // A live voice-requested payment is already narrated by the assistant's server tool.
@@ -300,6 +317,34 @@ export default function VoiceCopilotPanel({
     }
   }
 
+  async function handleDemoVoiceTool(name: string, args: Record<string, unknown>) {
+    if (name === "get_vault_status") {
+      await handleCopilotQuery({ kind: args?.query === "limits" ? "limits" : "balance" });
+    } else if (name === "check_site_risk" && typeof args?.target === "string") {
+      await handleCopilotQuery({ kind: "risk_check", target: args.target });
+    } else if (name === "simulate_and_check_risk") {
+      onClearResult?.();
+      const amountSol = Number(args?.amountSol);
+      if (!Number.isFinite(amountSol) || amountSol <= 0) {
+        speakReply("How much SOL would you like to preview?");
+        return;
+      }
+      const recipient = typeof args?.recipientInput === "string" ? args.recipientInput.trim() : "";
+      const contacts = await getContacts(true);
+      const contact = contacts.find(({ name }) => name.toLowerCase() === recipient.toLowerCase());
+      if (!contact) {
+        speakReply("I couldn't match that to a saved contact. Please repeat the contact name.");
+        return;
+      }
+      paymentFromVapi.current = false;
+      onCheckRef.current({
+        amountSol,
+        recipientInput: contact.name,
+        ...(typeof args.targetUrlOrToken === "string" ? { targetUrlOrToken: args.targetUrlOrToken } : {}),
+      });
+    }
+  }
+
   function runCommand(command: string): boolean {
     if (!command.trim()) return false;
     const intent = parseCopilotIntent(command);
@@ -373,6 +418,7 @@ export default function VoiceCopilotPanel({
 
   async function startVapi(replyOnly = false) {
     if (vapiStatus.current !== "idle") return;
+    demoVoiceSession.current = isMock(ctx);
     setError(null);
     vapiStatus.current = "connecting";
     setStatus("connecting");
@@ -397,11 +443,30 @@ export default function VoiceCopilotPanel({
           player.muted = mutedRef.current;
         });
         v.on("error", (e: unknown) => {
-          setError(String((e as Error)?.message ?? "Vapi reported an audio or connection error."));
+          const msg =
+            e instanceof Error
+              ? e.message
+              : typeof (e as { errorMsg?: string })?.errorMsg === "string"
+                ? (e as { errorMsg: string }).errorMsg
+                : typeof (e as { error?: { message?: string; msg?: string } })?.error?.message === "string"
+                  ? (e as { error: { message: string } }).error.message
+                  : typeof (e as { error?: { msg?: string } })?.error?.msg === "string"
+                    ? (e as { error: { msg: string } }).error.msg
+                    : "";
+          // Daily emits an ejection error whenever Vapi's server ends a call (e.g. silence timeout or hangup).
+          if (!/meeting ended|ejection/i.test(msg)) {
+            setError(msg || "Vapi reported an audio or connection error.");
+          }
           resetVapiStatus();
         });
         // eslint-disable-next-line @typescript-eslint/no-explicit-any
         v.on("message", (m: any) => {
+          if (m.type === "status-update" && m.status === "ended" && typeof m.endedReason === "string") {
+            const normalEnds = new Set(["customer-ended-call", "assistant-ended-call", "silence-timed-out"]);
+            if (!normalEnds.has(m.endedReason)) {
+              setError(`Vapi ended the call (${m.endedReason}).`);
+            }
+          }
           if (m.type === "transcript") {
             setLines((prev) => {
               const last = prev[prev.length - 1];
@@ -415,6 +480,12 @@ export default function VoiceCopilotPanel({
               const a = call.function?.arguments;
               let args;
               try { args = typeof a === "string" ? JSON.parse(a) : a; } catch { continue; }
+              if (demoVoiceSession.current) {
+                void demoToolHandler.current(name, args).catch(() => {
+                  setError("KasaPay couldn't read the demo wallet. Please try again.");
+                });
+                continue;
+              }
               if (name === "simulate_and_check_risk") {
                 if (!args) continue;
                 paymentFromVapi.current = true;
@@ -428,6 +499,35 @@ export default function VoiceCopilotPanel({
       if (vapiStatus.current !== "connecting") return;
       const call = await vapiRef.current.start(VAPI_ASSISTANT_ID, {
         variableValues: { ownerPubkey },
+        ...(demoVoiceSession.current ? {
+          // The SDK declaration types this as one event, but the API accepts an array.
+          clientMessages: ["transcript", "tool-calls", "status-update"] as unknown as "tool-calls",
+          model: {
+            provider: "openai",
+            model: "gpt-4o-mini",
+            messages: [{
+              role: "system",
+              content: "You are KasaPay in a simulated wallet demo. For balance or limits call get_vault_status with query balance or limits. For proposed payments call simulate_and_check_risk with the exact contact name heard and SOL amount. A contact name such as Kwame is enough. If a name is unclear or sounds like a number, ask the caller to repeat the name. Never guess a recipient or ask for a full address in demo mode. Use check_site_risk for link safety checks. The app speaks the result of each tool. Do not narrate a tool result yourself or claim a payment was sent. A payment request only creates a preview for review.",
+            }],
+            toolIds: [],
+            tools: voiceTools.map((tool) => ({
+              ...tool,
+              type: "function" as const,
+              function: {
+                ...tool.function,
+                parameters: {
+                  ...tool.function.parameters,
+                  type: "object" as const,
+                  properties: tool.function.name === "get_vault_status"
+                    ? { query: { type: "string" as const, enum: ["balance", "limits"] } }
+                    : Object.fromEntries(Object.entries(tool.function.parameters.properties).map(
+                      ([key, schema]) => [key, { ...schema, type: "string" as const }],
+                    )),
+                },
+              },
+            })),
+          },
+        } : {}),
         ...(replyOnly ? { firstMessageMode: "assistant-waits-for-user" as const } : {}),
       });
       if (!call && vapiStatus.current === "connecting") {

@@ -80,9 +80,10 @@ export default function CommandBar({
               }`}
             >
               <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
-                <path d="M4 12v0M8 8v8M12 4v16M16 8v8M20 12v0" />
+                <rect x="9" y="3" width="6" height="11" rx="3" />
+                <path d="M5 11a7 7 0 0 0 14 0M12 18v3" />
               </svg>
-              <span>{live ? "Stop" : "Voice"}</span>
+              <span>{connecting ? "Connecting…" : live ? "Stop voice" : "Start voice"}</span>
             </button>
 
             <button
