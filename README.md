@@ -30,7 +30,7 @@ https://github.com/user-attachments/assets/51108e37-897d-4352-b019-ad20adba49f8
 
 ## Try it yourself
 
-1. Open **[kasapay-eight.vercel.app](https://kasapay-eight.vercel.app)** in Chrome on a laptop or phone.
+1. Open **[kasapay-solana.vercel.app](https://kasapay-solana.vercel.app)** in Chrome on a laptop or phone.
 2. Click **Try the demo wallet** (no wallet needed), or **Connect Wallet** to use your own Devnet wallet.
 3. Set your spending limits and click **Create vault and deposit**.
 4. Tap the orb and say a command, or type it in the box below the orb.
