@@ -1,5 +1,6 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
+import type Vapi from "@vapi-ai/web";
 import type { SimulateRequest, SimulateResult, VaultView } from "@/types/kasapay";
 import { displayRecipient, toSol, VAPI_ASSISTANT_ID, VAPI_PUBLIC_KEY } from "@/client/config";
 import { checkRisk, getContacts } from "@/client/api";
@@ -16,6 +17,7 @@ import type { NavTab } from "./Sidebar";
 
 type Line = { role: string; text: string; final: boolean };
 type ToolArgs = Omit<SimulateRequest, "ownerPubkey">;
+const useVapiVoice = Boolean(VAPI_PUBLIC_KEY && VAPI_ASSISTANT_ID);
 
 const DEMO_PROMPTS: readonly PromptChip[] = [
   { label: "Check balance", command: "What's my balance?", tone: "info" },
@@ -103,8 +105,11 @@ export default function VoiceCopilotPanel({
   checking?: boolean;
   onNavigate?: (tab: NavTab) => void;
 }) {
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const vapiRef = useRef<any>(null);
+  const vapiRef = useRef<Vapi | null>(null);
+  const vapiStatus = useRef<"idle" | "connecting" | "live">("idle");
+  const pendingSpeech = useRef<string | null>(null);
+  const mutedRef = useRef(false);
+  const vapiAudio = useRef<HTMLAudioElement | null>(null);
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const recognitionRef = useRef<any>(null);
   const [status, setStatus] = useState<"idle" | "connecting" | "live">("idle");
@@ -115,7 +120,11 @@ export default function VoiceCopilotPanel({
   const [muted, setMuted] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const onCheckRef = useRef(onCheck);
-  useEffect(() => { onCheckRef.current = onCheck; });
+
+  useEffect(() => {
+    onCheckRef.current = onCheck;
+
+  });
   const lastSpokenRef = useRef<SimulateResult | null>(null);
 
   // The ring reacts to real sound: Vapi's volume, the mic's level, or TTS word boundaries.
@@ -179,21 +188,27 @@ export default function VoiceCopilotPanel({
     }
   }, []);
 
-  // Append assistant plain-English summary to transcript & speak via TTS when not in live Vapi call
+  // A live voice-requested payment is already narrated by the assistant's server tool.
+  const paymentFromVapi = useRef(false);
   useEffect(() => {
     if (!lastResult || lastResult === lastSpokenRef.current) return;
     lastSpokenRef.current = lastResult;
-    setLines((prev) => [...prev, { role: "assistant", text: lastResult.voiceSummary, final: true }]);
-    flash(lastResult.allowed ? "ok" : "bad");
-    if (status !== "live" && !muted) speakOutLoud(lastResult.voiceSummary, setSpeaking, () => pulse(0.7));
-  // pulse/flash only touch refs, so they never go stale.
+    speakReply(lastResult.voiceSummary, lastResult.allowed ? "ok" : "bad", paymentFromVapi.current);
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [lastResult, status, muted]);
+  }, [lastResult]);
 
-  function speakReply(text: string, flashKind?: "ok" | "bad") {
+  function speakReply(text: string, flashKind?: "ok" | "bad", transcriptOnly = false) {
     setLines((p) => [...p, { role: "assistant", text, final: true }]);
     if (flashKind) flash(flashKind);
-    if (status !== "live" && !muted) speakOutLoud(text, setSpeaking, () => pulse(0.7));
+    if (transcriptOnly || mutedRef.current) return;
+    if (!useVapiVoice) {
+      speakOutLoud(text, setSpeaking, () => pulse(0.7));
+    } else if (vapiStatus.current === "live") {
+      vapiRef.current?.say(text);
+    } else {
+      pendingSpeech.current = text;
+      void startVapi(true);
+    }
   }
 
   async function handleCopilotQuery(intent: ReturnType<typeof parseCopilotIntent>) {
@@ -291,6 +306,7 @@ export default function VoiceCopilotPanel({
     setError(null);
     setLines((p) => [...p, { role: "user", text: command, final: true }]);
     if (intent.kind === "send") {
+      paymentFromVapi.current = false;
       onCheck({
         amountSol: intent.amountSol,
         recipientInput: intent.recipientInput,
@@ -314,7 +330,7 @@ export default function VoiceCopilotPanel({
   async function start() {
     setError(null);
     stopSpeaking();
-    if (VAPI_PUBLIC_KEY && VAPI_ASSISTANT_ID) return startVapi();
+    if (useVapiVoice) return startVapi();
     // Browser SpeechRecognition fallback for zero-key voice demo
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const SR = (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition;
@@ -347,51 +363,85 @@ export default function VoiceCopilotPanel({
     startMicMeter();
   }
 
-  async function startVapi() {
+  function resetVapiStatus() {
+    pendingSpeech.current = null;
+    vapiAudio.current = null;
+    vapiStatus.current = "idle";
+    setStatus("idle");
+    setSpeaking(false);
+  }
+
+  async function startVapi(replyOnly = false) {
+    if (vapiStatus.current !== "idle") return;
+    setError(null);
+    vapiStatus.current = "connecting";
     setStatus("connecting");
-    if (!vapiRef.current) {
-      const { default: Vapi } = await import("@vapi-ai/web");
-      const v = new Vapi(VAPI_PUBLIC_KEY);
-      v.on("call-start", () => setStatus("live"));
-      v.on("call-end", () => { setStatus("idle"); setSpeaking(false); });
-      v.on("speech-start", () => setSpeaking(true));
-      v.on("speech-end", () => setSpeaking(false));
-      v.on("volume-level", (l: number) => pulse(l * 1.6));
-      v.on("error", (e: unknown) => { setError(String((e as Error)?.message ?? JSON.stringify(e))); setStatus("idle"); });
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      v.on("message", (m: any) => {
-        if (m.type === "transcript") {
-          setLines((prev) => {
-            const last = prev[prev.length - 1];
-            const line = { role: m.role, text: m.transcript, final: m.transcriptType === "final" };
-            return last && !last.final && last.role === m.role ? [...prev.slice(0, -1), line] : [...prev, line];
-          });
-        }
-        if (m.type === "tool-calls") {
-          for (const call of m.toolCallList ?? []) {
-            const name = call.function?.name;
-            const a = call.function?.arguments;
-            const args = typeof a === "string" ? JSON.parse(a) : a;
-            if (name === "simulate_and_check_risk") {
-              onCheckRef.current({ ...args, amountSol: Number(args.amountSol) });
-            } else if (name === "get_vault_status") {
-              void handleCopilotQuery({ kind: "balance" });
-            } else if (name === "check_site_risk" && typeof args?.target === "string") {
-              void handleCopilotQuery({ kind: "risk_check", target: args.target });
+    try {
+      if (!vapiRef.current) {
+        const { default: Vapi } = await import("@vapi-ai/web");
+        const v = new Vapi(VAPI_PUBLIC_KEY);
+        v.on("call-start", () => {
+          vapiStatus.current = "live";
+          setStatus("live");
+          const reply = pendingSpeech.current;
+          pendingSpeech.current = null;
+          if (reply && !mutedRef.current) v.say(reply);
+        });
+        v.on("call-end", resetVapiStatus);
+        v.on("speech-start", () => setSpeaking(true));
+        v.on("speech-end", () => setSpeaking(false));
+        v.on("volume-level", (l: number) => pulse(l * 1.6));
+        v.on("local-volume-level", (l) => pulse(l * 5));
+        v.on("audio", (player) => {
+          vapiAudio.current = player;
+          player.muted = mutedRef.current;
+        });
+        v.on("error", (e: unknown) => {
+          setError(String((e as Error)?.message ?? "Vapi reported an audio or connection error."));
+          resetVapiStatus();
+        });
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
+        v.on("message", (m: any) => {
+          if (m.type === "transcript") {
+            setLines((prev) => {
+              const last = prev[prev.length - 1];
+              const line = { role: m.role, text: m.transcript, final: m.transcriptType === "final" };
+              return last && !last.final && last.role === m.role ? [...prev.slice(0, -1), line] : [...prev, line];
+            });
+          }
+          if (m.type === "tool-calls") {
+            for (const call of m.toolCallList ?? []) {
+              const name = call.function?.name;
+              const a = call.function?.arguments;
+              let args;
+              try { args = typeof a === "string" ? JSON.parse(a) : a; } catch { continue; }
+              if (name === "simulate_and_check_risk") {
+                if (!args) continue;
+                paymentFromVapi.current = true;
+                onCheckRef.current({ ...args, amountSol: Number(args.amountSol) });
+              }
             }
           }
-        }
+        });
+        vapiRef.current = v;
+      }
+      if (vapiStatus.current !== "connecting") return;
+      const call = await vapiRef.current.start(VAPI_ASSISTANT_ID, {
+        variableValues: { ownerPubkey },
+        ...(replyOnly ? { firstMessageMode: "assistant-waits-for-user" as const } : {}),
       });
-      vapiRef.current = v;
-    }
-    try {
-      await vapiRef.current.start(VAPI_ASSISTANT_ID, { variableValues: { ownerPubkey } });
+      if (!call && vapiStatus.current === "connecting") {
+        setError((previous) => previous ?? "Vapi could not start the voice session.");
+        resetVapiStatus();
+      }
     } catch (e) {
-      setError(String((e as Error)?.message ?? e)); setStatus("idle");
+      setError(String((e as Error)?.message ?? e));
+      resetVapiStatus();
     }
   }
 
   function stop() {
+    resetVapiStatus();
     vapiRef.current?.stop();
     try { recognitionRef.current?.stop(); } catch { /* ignore */ }
     recognitionRef.current = null;
@@ -429,6 +479,8 @@ export default function VoiceCopilotPanel({
   }
 
   function toggleMute() {
+    mutedRef.current = !mutedRef.current;
+    if (vapiAudio.current) vapiAudio.current.muted = mutedRef.current;
     setMuted((m) => !m);
     if (!muted && typeof window !== "undefined" && "speechSynthesis" in window) {
       window.speechSynthesis.cancel();
